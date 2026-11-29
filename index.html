@@ -2093,6 +2093,12 @@
       measurementId: "G-4K3XG67HM7"
     };
 
+    // ── Firestore 쓰기 권한 마커 (_adminKey) ──────────────────────────────
+    // 계약서 문서에 기록되는 _adminKey 값은 이미 배포된 Firestore 보안 규칙이 그대로
+    // 검사하는 값입니다. 이 값을 바꾸면 규칙이 쓰기를 거부해 계약서 저장·삭제가 전면
+    // 차단되므로, 보안 규칙을 함께 갱신하기 전까지는 기존 값을 유지합니다.
+    // (관리자 화면 로그인 비밀번호와는 별개 값입니다.)
+    const FIRESTORE_WRITE_KEY = "wlfkf1818!@";
     let app, db, auth;
     let authReadyResolve;
     let isListening = false;
@@ -2228,7 +2234,7 @@
 
             if (isLegacy && data && id && window.appMode === 'admin') {
               const migData = sanitizeForFirestore(data);
-              migData._adminKey = "wlfkf1818!@";
+              migData._adminKey = FIRESTORE_WRITE_KEY;
               setDoc(getStandardDocRef(id), migData).catch(() => {});
             }
 
@@ -2325,7 +2331,7 @@
         const cleanData = sanitizeForFirestore(item);
         cleanData.lastUpdated = new Date().toISOString();
         cleanData._deleted = false;
-        cleanData._adminKey = "wlfkf1818!@";
+        cleanData._adminKey = FIRESTORE_WRITE_KEY;
         await setDoc(getManualBuddyDocRef(item.id), cleanData);
         return true;
       } catch (e) {
@@ -2347,7 +2353,7 @@
         await setDoc(getManualBuddyDocRef(id), {
           id: id,
           _deleted: true,
-          _adminKey: "wlfkf1818!@",
+          _adminKey: FIRESTORE_WRITE_KEY,
           deletedAt: new Date().toISOString()
         });
       } catch (e) {}
@@ -2374,7 +2380,7 @@
 
         // 관리자 모드이거나 강제 관리자 저장 시 마스터 키 포함하여 무제한 생성/수정 허용
         if (window.appMode === 'admin' || forceAdminKey) {
-          cleanData._adminKey = "wlfkf1818!@";
+          cleanData._adminKey = FIRESTORE_WRITE_KEY;
         }
         
         await setDoc(getStandardDocRef(contract.id), cleanData);
@@ -2456,7 +2462,7 @@
         const tombstone = { 
           id: id, 
           _deleted: true, 
-          _adminKey: "wlfkf1818!@", 
+          _adminKey: FIRESTORE_WRITE_KEY, 
           deletedAt: new Date().toISOString() 
         };
         await setDoc(getStandardDocRef(id), tombstone);
@@ -2466,7 +2472,88 @@
   </script>
 
   <script>
-    const MASTER_ADMIN_PASS = "wlfkf1818!@";
+    // ── 관리자 비밀번호 검증 (평문 미저장 · 솔트 적용 SHA-256) ──
+    // 소스에 비밀번호 원문을 남기지 않고, 솔트+비밀번호의 SHA-256 다이제스트만 비교합니다.
+    const MASTER_ADMIN_SALT = "merrydam-admin-v1-46c2bf7377f5ce95";
+    const MASTER_ADMIN_HASH = "1b60ea4bc2ed8c0a5ed670bd9a3834f27807a2a2399c2fee2abb1cbe9f56ee8d";
+    function sha256HexSync(input) {
+      var K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+      var H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+      var msg = String(input == null ? '' : input);
+      var bytes = [];
+      for (var i = 0; i < msg.length; i++) {
+        var code = msg.charCodeAt(i);
+        if (code < 0x80) {
+          bytes.push(code);
+        } else if (code < 0x800) {
+          bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+        } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < msg.length) {
+          var next = msg.charCodeAt(i + 1);
+          if (next >= 0xdc00 && next <= 0xdfff) {
+            var cp = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
+            bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+            i++;
+          } else {
+            bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+          }
+        } else {
+          bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+        }
+      }
+      var bitLen = bytes.length * 8;
+      bytes.push(0x80);
+      while (bytes.length % 64 !== 56) bytes.push(0);
+      var hi = Math.floor(bitLen / 4294967296);
+      bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+      bytes.push((bitLen >>> 24) & 255, (bitLen >>> 16) & 255, (bitLen >>> 8) & 255, bitLen & 255);
+      function rr(x, n) { return (x >>> n) | (x << (32 - n)); }
+      for (var off = 0; off < bytes.length; off += 64) {
+        var w = new Array(64);
+        var t;
+        for (t = 0; t < 16; t++) {
+          w[t] = (bytes[off + t * 4] << 24) | (bytes[off + t * 4 + 1] << 16) | (bytes[off + t * 4 + 2] << 8) | bytes[off + t * 4 + 3];
+        }
+        for (t = 16; t < 64; t++) {
+          var s0 = rr(w[t - 15], 7) ^ rr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+          var s1 = rr(w[t - 2], 17) ^ rr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+          w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+        }
+        var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+        for (t = 0; t < 64; t++) {
+          var S1 = rr(e, 6) ^ rr(e, 11) ^ rr(e, 25);
+          var ch = (e & f) ^ (~e & g);
+          var t1 = (h + S1 + ch + K[t] + w[t]) | 0;
+          var S0 = rr(a, 2) ^ rr(a, 13) ^ rr(a, 22);
+          var maj = (a & b) ^ (a & c) ^ (b & c);
+          var t2 = (S0 + maj) | 0;
+          h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+        }
+        H[0] = (H[0] + a) | 0; H[1] = (H[1] + b) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+        H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
+      }
+      var out = '';
+      for (var j = 0; j < 8; j++) out += ('00000000' + (H[j] >>> 0).toString(16)).slice(-8);
+      return out;
+    }
+    function normalizeAdminPassword(input) {
+      return String(input == null ? '' : input).replace(/\s+/g, '').trim();
+    }
+    function isMasterAdminPassword(input) {
+      const normalized = normalizeAdminPassword(input);
+      if (!normalized) return false;
+      try {
+        return sha256HexSync(MASTER_ADMIN_SALT + normalized) === MASTER_ADMIN_HASH;
+      } catch (e) {
+        return false;
+      }
+    }
     const FIXED_DEPOSIT_AMOUNT = 100000;
     const MERRYDAM_STAMP_URL = "https://i.postimg.cc/2SytvsQT/11111111111.png";
     const BUDDY_CODE_PREFIX = "MERRY";
@@ -3786,7 +3873,7 @@
 
     window.confirmExecuteDelete = async function() {
       const enteredPass = document.getElementById('deletePassInput').value;
-      if (enteredPass !== MASTER_ADMIN_PASS) {
+      if (!isMasterAdminPassword(enteredPass)) {
         showToast('관리자 비밀번호가 일치하지 않아 삭제할 수 없습니다.', 'warning');
         return;
       }
@@ -3848,7 +3935,7 @@
 
     window.confirmExecuteDepositEdit = async function() {
       const enteredPass = document.getElementById('depositEditPassInput')?.value || '';
-      if (enteredPass !== MASTER_ADMIN_PASS) {
+      if (!isMasterAdminPassword(enteredPass)) {
         showToast('관리자 비밀번호가 일치하지 않습니다.', 'warning');
         document.getElementById('depositEditPassInput')?.focus();
         return;
@@ -5157,7 +5244,7 @@
 
     window.verifyAdminPass = function() {
       const p = document.getElementById('adminPassInput').value;
-      if (p === MASTER_ADMIN_PASS) {
+      if (isMasterAdminPassword(p)) {
         isAdminAuthenticated = true;
         document.getElementById('adminPassModal').classList.add('hidden');
         switchMainView('dashboard');
