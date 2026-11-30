@@ -92,7 +92,7 @@
       cursor: crosshair;
     }
 
-    /* 2페이지 A4 정규 인쇄 및 PDF 전용 스타일 */
+    /* ── 계약서 문서 (화면 · 인쇄 · PDF 공통 서식) ───────────────── */
     @media screen {
       #printOfficialDoc {
         display: none;
@@ -107,103 +107,402 @@
         margin: 12px auto 40px auto;
         padding: 8px;
       }
-      body.completed-contract-view .a4-page {
-        margin-bottom: 24px;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+      body.completed-contract-view .doc-page {
+        margin: 0 auto 22px;
+        max-width: 794px;
         border: 1px solid #cbd5e1;
         border-radius: 12px;
-        background: #ffffff;
+        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.10), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+      }
+      body.completed-contract-view .doc-foot {
+        border-top: 1px solid #e2e8f0;
       }
     }
 
-    @media print {
-      @page {
-        size: A4 portrait;
-        margin: 8mm 10mm;
-      }
-      body {
-        background-color: #ffffff !important;
-        color: #000000 !important;
-        margin: 0 !important;
-        padding: 0 !important;
-      }
-      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, header {
-        display: none !important;
-      }
-      #printOfficialDoc {
-        display: block !important;
-        width: 100% !important;
-      }
-      .a4-page {
-        width: 100% !important;
-        min-height: 275mm !important;
-        max-height: 280mm !important;
-        page-break-after: always !important;
-        break-after: page !important;
-        box-sizing: border-box !important;
-        padding: 0 !important;
-        position: relative !important;
-        box-shadow: none !important;
-        border: none !important;
-      }
-      .a4-page:last-child {
-        page-break-after: avoid !important;
-        break-after: avoid !important;
+    /* 좁은 화면(휴대폰)에서 완료 계약서를 볼 때: 전체 서식을 비율 그대로 축소 */
+    @media screen and (max-width: 640px) {
+      .doc-page {
+        font-size: 8.2pt;
+        padding: 22px 16px 16px;
       }
     }
 
-    /* 고밀도 정규 계약서 테이블 서식 (글자 찢김 및 세로 깨짐 절대 방지) */
-    .doc-table {
-      width: 100% !important;
-      table-layout: fixed !important;
-      border-collapse: collapse !important;
-      font-size: 8pt !important;
-      line-height: 1.35 !important;
-      margin-bottom: 5px !important;
-      background-color: #ffffff !important;
+    /* 문서 기본 서체 · 색 (모든 내부 여백/글자는 em 기준이라 한 번에 확대·축소됨) */
+    .doc-page {
+      width: 100%;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: 'Noto Sans KR', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 10.4pt;
+      line-height: 1.5;
+      letter-spacing: -0.01em;
+      display: flex;
+      flex-direction: column;
+      padding: 38px 40px 26px;
+      box-sizing: border-box;
     }
-    .doc-table th, .doc-table td {
-      border: 1px solid #334155 !important;
-      padding: 4px 6px !important;
-      vertical-align: middle !important;
-      word-break: keep-all !important;
-      overflow-wrap: break-word !important;
+    .doc-page *,
+    .doc-page *::before,
+    .doc-page *::after {
+      box-sizing: border-box;
     }
-    .doc-table th {
-      background-color: #f1f5f9 !important;
-      font-weight: 800 !important;
-      color: #0f172a !important;
-      text-align: center !important;
-      white-space: nowrap !important;
+
+    /* 본문 영역: 남는 세로 공간을 섹션 사이에 고르게 배분 */
+    .doc-fit {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 0 0 auto;
+    }
+    .doc-page.doc-measuring .doc-fit {
+      height: auto !important;
+      justify-content: flex-start;
+    }
+
+    /* 머리글 */
+    .doc-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.2em;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 0.42em;
+    }
+    .doc-brand {
+      font-size: 0.72em;
+      font-weight: 800;
+      color: #1d4ed8;
+      line-height: 1.3;
+    }
+    .doc-title {
+      font-size: 1.5em;
+      font-weight: 900;
+      line-height: 1.16;
+      margin: 0.12em 0 0;
+      letter-spacing: -0.03em;
+    }
+    .doc-head-no {
+      text-align: right;
+      flex: 0 0 auto;
+    }
+    .doc-docno-label {
+      font-size: 0.58em;
+      color: #64748b;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.06em;
+    }
+    .doc-docno {
+      font-size: 0.95em;
+      font-weight: 900;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+    .doc-intro {
+      font-size: 0.75em;
+      color: #475569;
+      margin: 0.55em 0 0.36em;
+      line-height: 1.45;
+    }
+    .doc-confidential {
+      font-size: 0.67em;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 0.34em 0.62em;
+      line-height: 1.4;
+    }
+
+    /* 2페이지 머리 표시줄 */
+    .doc-head-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1em;
+      border-bottom: 1.5px solid #94a3b8;
+      padding-bottom: 0.3em;
+    }
+    .doc-head-bar-label {
+      font-size: 0.78em;
+      font-weight: 800;
+      color: #475569;
+    }
+    .doc-head-bar-no {
+      font-size: 0.78em;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #64748b;
+    }
+
+    /* 조항(섹션) */
+    .doc-sec {
+      margin-top: 0.72em;
+    }
+    .doc-sec:first-child {
+      margin-top: 0;
     }
     .doc-section-title {
-      font-size: 8.5pt !important;
-      font-weight: 900 !important;
-      color: #0f172a !important;
-      border-left: 4px solid #1d4ed8 !important;
-      padding-left: 6px !important;
-      margin-top: 6px !important;
-      margin-bottom: 3px !important;
+      font-size: 1em;
+      font-weight: 900;
+      color: #0f172a;
+      border-left: 4px solid #1d4ed8;
+      padding-left: 0.42em;
+      margin: 0 0 0.32em;
+      line-height: 1.3;
     }
 
-    /* PDF 캡처용 강제 고정 래퍼 (모바일 화면 왜곡 원천 차단) */
+    /* 표 */
+    .doc-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-size: 0.9em;
+      line-height: 1.45;
+    }
+    .doc-table th,
+    .doc-table td {
+      border: 1px solid #475569;
+      padding: 0.4em 0.55em;
+      vertical-align: middle;
+      word-break: keep-all;
+      overflow-wrap: break-word;
+    }
+    .doc-table th {
+      background: #eef2f7;
+      font-weight: 800;
+      text-align: center;
+      color: #0f172a;
+    }
+    .doc-table td {
+      background: #ffffff;
+    }
+    .doc-table .doc-th-left {
+      text-align: left;
+      padding-left: 0.7em;
+    }
+    .doc-table .doc-group-th {
+      background: #e2e8f0;
+      font-size: 0.95em;
+    }
+    .doc-table .doc-center {
+      text-align: center;
+    }
+    .doc-cell-sm {
+      font-size: 0.93em;
+      color: #334155;
+      line-height: 1.45;
+    }
+    .doc-cell-xs {
+      font-size: 0.88em;
+      color: #475569;
+      line-height: 1.42;
+    }
+    .doc-em {
+      color: #0f172a;
+      font-weight: 800;
+    }
+    .doc-accent {
+      color: #1d4ed8;
+      font-weight: 800;
+    }
+    .doc-tag {
+      color: #1e3a8a;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .doc-rose {
+      color: #be123c;
+      font-weight: 800;
+    }
+    .doc-total-th {
+      background: #dbeafe !important;
+      color: #172554;
+      font-weight: 900;
+    }
+    .doc-total-td {
+      background: #eff6ff !important;
+    }
+    .doc-total-value {
+      font-size: 1.08em;
+      font-weight: 900;
+      color: #1e3a8a;
+    }
+    .doc-mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    /* 안내 문구 */
+    .doc-note {
+      font-size: 0.74em;
+      color: #475569;
+      line-height: 1.4;
+    }
+    .doc-note-right {
+      text-align: right;
+      font-size: 0.74em;
+      font-weight: 800;
+      color: #1e3a8a;
+      line-height: 1.4;
+      padding: 0.18em 0 0;
+    }
+
+    /* 7조 책임 규정 박스 */
+    .doc-legal {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 6px;
+      padding: 0.55em 0.7em;
+      font-size: 0.86em;
+      line-height: 1.5;
+      color: #334155;
+    }
+    .doc-legal p {
+      margin: 0 0 0.4em;
+    }
+    .doc-legal p:last-child {
+      margin-bottom: 0;
+    }
+    .doc-legal b {
+      color: #0f172a;
+    }
+    .doc-legal-list {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 5px;
+      padding: 0.45em 0.6em;
+      margin: 0.3em 0 0.35em;
+      font-size: 0.95em;
+      line-height: 1.45;
+    }
+    .doc-legal-list p {
+      margin: 0 0 0.15em;
+    }
+    .doc-legal-list p:last-child {
+      margin-bottom: 0;
+    }
+    .doc-legal-list-title {
+      font-weight: 800;
+      color: #1e293b;
+      display: block;
+      margin-bottom: 0.15em;
+    }
+
+    /* 전자서명 칸 */
+    .doc-sign-cell {
+      padding: 0.55em 0.65em !important;
+      vertical-align: top !important;
+    }
+    .doc-sign-line {
+      font-size: 0.9em;
+      line-height: 1.55;
+    }
+    .doc-sign-name {
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .doc-sign-ok {
+      color: #047857;
+      font-weight: 800;
+    }
+    .doc-sign-box {
+      height: 3.5em;
+      margin-top: 0.35em;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .doc-sign-box img {
+      max-height: 3.2em;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    .doc-sign-placeholder {
+      font-size: 0.8em;
+      color: #94a3b8;
+    }
+
+    /* 페이지 표시줄 */
+    .doc-foot {
+      margin-top: auto;
+      padding-top: 0.5em;
+      text-align: center;
+      font-size: 0.7em;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    /* PDF 캡처용: 화면 폭·모바일 뷰포트와 무관한 고정 A4 상자 (96dpi 기준 794 x 1123px) */
     .pdf-render-mode {
       position: absolute !important;
       left: -9999px !important;
       top: 0 !important;
-      width: 820px !important;
+      width: 794px !important;
       background: #ffffff !important;
       display: block !important;
       z-index: -100 !important;
     }
-    .pdf-render-mode .a4-page {
-      width: 820px !important;
-      min-height: 1140px !important;
-      padding: 30px 34px !important;
-      box-sizing: border-box !important;
-      background: #ffffff !important;
-      box-shadow: none !important;
+    .pdf-render-mode .doc-page {
+      width: 794px !important;
+      height: 1123px !important;
+      max-width: none !important;
+      padding: 40px 44px 28px !important;
+      margin: 0 !important;
       border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    .pdf-render-mode .doc-foot {
+      border-top: 1px solid #e2e8f0 !important;
+    }
+
+    /* 인쇄: A4 한 장 = 문서 한 페이지 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      html, body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, header {
+        display: none !important;
+      }
+      #printOfficialDoc {
+        display: block !important;
+        width: 210mm !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .doc-page {
+        width: 210mm !important;
+        height: 296.8mm !important;
+        max-width: none !important;
+        padding: 10.6mm 11.6mm 7.4mm !important;
+        margin: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .doc-page:last-of-type {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      .doc-foot {
+        border-top: 1px solid #e2e8f0 !important;
+      }
     }
   </style>
 </head>
@@ -1622,182 +1921,201 @@
       </div>
     </div>
 
-    <!-- PAGE 1: 1조 ~ 4조 + 대외비 안내 -->
-    <div class="a4-page bg-white p-6 text-slate-900 flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between border-b-2 border-slate-900 pb-2 mb-2">
-          <div>
-            <div class="text-[8.5pt] font-extrabold text-brand-700">공식 프리미엄 축의대 대행 전문 메리담(MerryDam)</div>
-            <h1 class="text-[16pt] font-black tracking-tight text-slate-950 mt-0.5">메리담 축의대 대행 서비스 간편계약서</h1>
-          </div>
-          <div class="text-right">
-            <div class="text-[7pt] text-slate-500 font-mono">CONTRACT NO.</div>
-            <div id="p1DocNo" class="text-[10pt] font-mono font-black text-slate-900">MD-000000-0000</div>
-          </div>
-        </div>
+    <!-- PAGE 1: 1조 ~ 4조 -->
+    <div class="a4-page doc-page" id="docPage1">
+      <div class="doc-fit">
+        <section class="doc-sec">
+          <header class="doc-head">
+            <div>
+              <div class="doc-brand">공식 프리미엄 축의대 대행 전문 메리담(MerryDam)</div>
+              <h1 class="doc-title">메리담 축의대 대행 서비스 간편계약서</h1>
+            </div>
+            <div class="doc-head-no">
+              <div class="doc-docno-label">CONTRACT NO.</div>
+              <div id="p1DocNo" class="doc-docno">MD-000000-0000</div>
+            </div>
+          </header>
 
-        <p class="text-[7pt] text-slate-600 mb-1 leading-tight">
-          의뢰인과 메리담은 상호 신뢰를 바탕으로 아래 예식의 축의대 대행 서비스에 관하여 다음과 같이 성실히 계약을 체결합니다.
-        </p>
+          <p class="doc-intro">
+            의뢰인과 메리담은 상호 신뢰를 바탕으로 아래 예식의 축의대 대행 서비스에 관하여 다음과 같이 성실히 계약을 체결합니다.
+          </p>
 
-        <!-- 대외비 인쇄 문구 -->
-        <div class="text-[6.5pt] text-slate-600 bg-slate-100 border border-slate-300 px-2 py-0.5 rounded mb-2">
-          <b>[대외비 / Confidential]</b> 본 계약서는 비밀유지 대상 문서로 무단 복제, 온라인 게시, 제3자 유출 시 민·형사상 법적 책임을 집니다.
-        </div>
+          <div class="doc-confidential">
+            <b>[대외비 / Confidential]</b> 본 계약서는 비밀유지 대상 문서로 무단 복제, 온라인 게시, 제3자 유출 시 민·형사상 법적 책임을 집니다.
+          </div>
+        </section>
 
         <!-- 1. 계약 당사자 -->
-        <div class="doc-section-title">1. 계약 당사자</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 15%;"><col style="width: 35%;"><col style="width: 15%;"><col style="width: 35%;"></colgroup>
-          <tr><th colspan="4" class="bg-slate-200 text-left pl-2 font-bold text-[7.5pt]">■ 대행업체 (메리담)</th></tr>
-          <tr><th>상호</th><td>메리담(MerryDam)</td><th>대표자</th><td>전형민</td></tr>
-          <tr><th>사업자등록번호</th><td>764-29-02122</td><th>고객센터</th><td>010-8338-2026</td></tr>
-          <tr><th>주소</th><td colspan="3">인천광역시 미추홀구 수봉로 48</td></tr>
-          <tr><th colspan="4" class="bg-slate-200 text-left pl-2 font-bold text-[7.5pt]">■ 의뢰인 (예약자 정보)</th></tr>
-          <tr><th>의뢰인 성명</th><td><b id="pClientName" class="text-slate-900">-</b></td><th>연락처</th><td id="pClientPhone">-</td></tr>
-          <tr><th>생년월일</th><td id="pClientBirth">-</td><th>신랑 / 신부</th><td>신랑 <b id="pGroomName">-</b> / 신부 <b id="pBrideName">-</b></td></tr>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">1. 계약 당사자</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 15%;"><col style="width: 35%;"><col style="width: 15%;"><col style="width: 35%;"></colgroup>
+            <tr><th colspan="4" class="doc-th-left doc-group-th">■ 대행업체 (메리담)</th></tr>
+            <tr><th>상호</th><td>메리담(MerryDam)</td><th>대표자</th><td>전형민</td></tr>
+            <tr><th>사업자등록번호</th><td>764-29-02122</td><th>고객센터</th><td>010-8338-2026</td></tr>
+            <tr><th>주소</th><td colspan="3">인천광역시 미추홀구 수봉로 48</td></tr>
+            <tr><th colspan="4" class="doc-th-left doc-group-th">■ 의뢰인 (예약자 정보)</th></tr>
+            <tr><th>의뢰인 성명</th><td><b id="pClientName" class="doc-em">-</b></td><th>연락처</th><td id="pClientPhone">-</td></tr>
+            <tr><th>생년월일</th><td id="pClientBirth">-</td><th>신랑 / 신부</th><td>신랑 <b id="pGroomName" class="doc-em">-</b> / 신부 <b id="pBrideName" class="doc-em">-</b></td></tr>
+          </table>
+        </section>
 
         <!-- 2. 예식 및 서비스 내용 -->
-        <div class="doc-section-title">2. 예식 및 서비스 내용</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 16%;"><col style="width: 34%;"><col style="width: 16%;"><col style="width: 34%;"></colgroup>
-          <tr><th>예식일자 및 시간</th><td><b id="pWeddingDateTime" class="text-slate-900">-</b></td><th>현장 도착 시간</th><td id="pArriveTime">-</td></tr>
-          <tr><th>예식장 및 홀</th><td><b id="pWeddingHall" class="text-slate-900">-</b></td><th>접수종료·인계</th><td id="pFinishTime">-</td></tr>
-          <tr><th>예식장 주소</th><td colspan="3" id="pWeddingAddress">-</td></tr>
-          <tr><th>서비스 유형</th><td><b id="pServiceType" class="text-brand-700">-</b></td><th>담당 측 / 컨셉</th><td><b id="pServiceSide" class="text-brand-700">-</b> / <span id="pServiceConcept" class="font-bold text-slate-800">-</span></td></tr>
-          <tr><th>기본 제공 업무</th><td colspan="3" class="text-[6.5pt] text-slate-700 leading-tight">하객 안내 및 축의금 접수 / 하객 명부 작성 및 식권 전달 / 축의금 봉투 넘버링 금액 확인 후 밀봉 / 디지털·엑셀 정산 장부 작성 / 화환 및 현장 사진 전송 / 축의금·명부·잔여식권 최종 인계 <span id="pServiceBasicConfirmTag" class="text-blue-900 font-bold ml-1">[고객 업무 확인 완료]</span></td></tr>
-          <tr><th>특약 및 요청사항</th><td colspan="3" id="pSpecialNotes">특약사항 없음</td></tr>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">2. 예식 및 서비스 내용</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 16%;"><col style="width: 34%;"><col style="width: 16%;"><col style="width: 34%;"></colgroup>
+            <tr><th>예식일자 및 시간</th><td><b id="pWeddingDateTime" class="doc-em">-</b></td><th>현장 도착 시간</th><td id="pArriveTime">-</td></tr>
+            <tr><th>예식장 및 홀</th><td><b id="pWeddingHall" class="doc-em">-</b></td><th>접수종료·인계</th><td id="pFinishTime">-</td></tr>
+            <tr><th>예식장 주소</th><td colspan="3" id="pWeddingAddress">-</td></tr>
+            <tr><th>서비스 유형</th><td><b id="pServiceType" class="doc-accent">-</b></td><th>담당 측 / 컨셉</th><td><b id="pServiceSide" class="doc-accent">-</b> / <span id="pServiceConcept" class="doc-em">-</span></td></tr>
+            <tr><th>기본 제공 업무</th><td colspan="3" class="doc-cell-xs">하객 안내 및 축의금 접수 / 하객 명부 작성 및 식권 전달 / 축의금 봉투 넘버링 금액 확인 후 밀봉 / 디지털·엑셀 정산 장부 작성 / 화환 및 현장 사진 전송 / 축의금·명부·잔여식권 최종 인계 <span id="pServiceBasicConfirmTag" class="doc-tag">[고객 업무 확인 완료]</span></td></tr>
+            <tr><th>특약 및 요청사항</th><td colspan="3" id="pSpecialNotes">특약사항 없음</td></tr>
+          </table>
+        </section>
 
         <!-- 3. 축의금 처리 방식 -->
-        <div class="doc-section-title">3. 축의금 처리 방식</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 20%;"><col style="width: 80%;"></colgroup>
-          <tr><th>선택 처리 방식</th><td><b id="pMoneyProcess" class="text-brand-700 font-bold">-</b></td></tr>
-          <tr><th>관리 원칙</th><td class="text-[6.5pt] text-slate-600 leading-tight">신랑측과 신부측 축의금은 구분하여 철저히 관리하며, 메리담은 축의금을 임의로 사용·공제·반환하거나 외부로 반출하지 않습니다.</td></tr>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">3. 축의금 처리 방식</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 20%;"><col style="width: 80%;"></colgroup>
+            <tr><th>선택 처리 방식</th><td><b id="pMoneyProcess" class="doc-accent">-</b></td></tr>
+            <tr><th>관리 원칙</th><td class="doc-cell-sm">신랑측과 신부측 축의금은 구분하여 철저히 관리하며, 메리담은 축의금을 임의로 사용·공제·반환하거나 외부로 반출하지 않습니다.</td></tr>
+          </table>
+        </section>
 
         <!-- 4. 식권 및 인계 -->
-        <div class="doc-section-title">4. 식권 및 인계 기준</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 20%;"><col style="width: 30%;"><col style="width: 20%;"><col style="width: 30%;"></colgroup>
-          <tr><th>계좌이체 하객 식권</th><td id="pTicketTransfer">-</td><th>식권 최소 금액 기준</th><td id="pTicketMinAmount">-</td></tr>
-          <tr><th>추가 요청 지급 기준</th><td id="pTicketExtraRule">-</td><th>봉투당 최대 수량</th><td id="pTicketMaxNotes">-</td></tr>
-          <tr><th>축의금 최종 인계자</th><td colspan="3"><b id="pReceiverInfo" class="text-slate-900">-</b></td></tr>
-          <tr><th>인계 품목 및 절차</th><td colspan="3" class="text-[6.2pt] text-slate-600 leading-tight">축의금 봉투 및 현금, 하객 명부와 정산 장부, 잔여 식권, 반환 및 현장 결제 내역 등 일체 인계 / 담당자와 지정 수령인이 수량·총액 확인 후 인수인계서 서명</td></tr>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">4. 식권 및 인계 기준</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 20%;"><col style="width: 30%;"><col style="width: 20%;"><col style="width: 30%;"></colgroup>
+            <tr><th>계좌이체 하객 식권</th><td id="pTicketTransfer">-</td><th>식권 최소 금액 기준</th><td id="pTicketMinAmount">-</td></tr>
+            <tr><th>추가 요청 지급 기준</th><td id="pTicketExtraRule">-</td><th>봉투당 최대 수량</th><td id="pTicketMaxNotes">-</td></tr>
+            <tr><th>축의금 최종 인계자</th><td colspan="3"><b id="pReceiverInfo" class="doc-em">-</b></td></tr>
+            <tr><th>인계 품목 및 절차</th><td colspan="3" class="doc-cell-xs">축의금 봉투 및 현금, 하객 명부와 정산 장부, 잔여 식권, 반환 및 현장 결제 내역 등 일체 인계 / 담당자와 지정 수령인이 수량·총액 확인 후 인수인계서 서명</td></tr>
+          </table>
+        </section>
       </div>
 
-      <div class="text-center text-[6.5pt] text-slate-400 border-t border-slate-200 pt-1">
+      <div class="doc-foot">
         --- [ 제 1 페이지 끝 / 다음 페이지(2p)에 서비스 요금, 손해배상 및 전자서명 계속 ] ---
       </div>
     </div>
 
-    <!-- PAGE 2: 5조 ~ 9조 + 7조 5대 면책조항 전문 수록 -->
-    <div class="a4-page bg-white p-6 text-slate-900 flex flex-col justify-between">
-      <div>
-        <div class="flex items-center justify-between border-b border-slate-300 pb-1 mb-1.5">
-          <div class="text-[7.5pt] font-extrabold text-slate-600">메리담 축의대 대행 간편계약서 (제2페이지)</div>
-          <div id="p2DocNo" class="text-[7.5pt] font-mono font-bold text-slate-500">MD-000000-0000</div>
-        </div>
+    <!-- PAGE 2: 5조 ~ 9조 -->
+    <div class="a4-page doc-page" id="docPage2">
+      <div class="doc-fit">
+        <section class="doc-sec">
+          <div class="doc-head-bar">
+            <div class="doc-head-bar-label">메리담 축의대 대행 간편계약서 (제2페이지)</div>
+            <div id="p2DocNo" class="doc-head-bar-no">MD-000000-0000</div>
+          </div>
+        </section>
 
         <!-- 5. 서비스 요금 및 지급 -->
-        <div class="doc-section-title">5. 서비스 요금 및 지급</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 14%;"><col style="width: 21%;"><col style="width: 14%;"><col style="width: 21%;"><col style="width: 14%;"><col style="width: 16%;"></colgroup>
-          <tr><th>기본 요금</th><td id="pFeeBasic">금 0원</td><th>출장비</th><td id="pFeeTravel">금 0원</td><th>추가/옵션</th><td id="pFeeExtra">금 0원</td></tr>
-          <tr><th class="text-rose-700">할인 금액</th><td colspan="2" class="text-rose-700 font-bold" id="pFeeDiscount">금 0원</td><th class="bg-blue-100 text-blue-950 font-extrabold">최종 확정 금액</th><td colspan="2" class="bg-blue-50/50"><b id="pFeeTotal" class="text-brand-800 text-[8.5pt] font-black">금 0원</b> (VAT포함)</td></tr>
-          <tr><th>계약금</th><td><b id="pDepositAmount">금 0원</b></td><th>지급 기한</th><td>체결 후 24시간 이내</td><th>잔 금</th><td><b id="pBalanceAmount">금 0원</b> (예식 3일전)</td></tr>
-          <tr><th>입금 계좌</th><td colspan="5"><b class="text-slate-900 font-mono">국민은행 208437-04-011488 (예금주: 전형민(메리담))</b> <span id="pFeeConfirmTag" class="text-blue-900 font-bold ml-1.5">[고객 요금 및 지급조건 확인필]</span></td></tr>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">5. 서비스 요금 및 지급</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 14%;"><col style="width: 21%;"><col style="width: 14%;"><col style="width: 21%;"><col style="width: 14%;"><col style="width: 16%;"></colgroup>
+            <tr><th>기본 요금</th><td id="pFeeBasic" class="doc-center">금 0원</td><th>출장비</th><td id="pFeeTravel" class="doc-center">금 0원</td><th>추가/옵션</th><td id="pFeeExtra" class="doc-center">금 0원</td></tr>
+            <tr><th class="doc-rose">할인 금액</th><td colspan="2" id="pFeeDiscount" class="doc-center doc-rose">금 0원</td><th class="doc-total-th">최종 확정 금액</th><td colspan="2" class="doc-total-td doc-center"><b id="pFeeTotal" class="doc-total-value">금 0원</b> <span class="doc-note">(VAT포함)</span></td></tr>
+            <tr><th>계약금</th><td class="doc-center"><b id="pDepositAmount">금 0원</b></td><th>지급 기한</th><td class="doc-center">체결 후 24시간 이내</td><th>잔 금</th><td class="doc-center"><b id="pBalanceAmount">금 0원</b> <span class="doc-note">(예식 3일전)</span></td></tr>
+            <tr><th>입금 계좌</th><td colspan="5"><b class="doc-mono">국민은행 208437-04-011488 (예금주: 전형민(메리담))</b> <span id="pFeeConfirmTag" class="doc-tag">[고객 요금 및 지급조건 확인필]</span></td></tr>
+          </table>
+        </section>
 
         <!-- 6. 일정 변경 및 취소·환불 규정 -->
-        <div class="doc-section-title">6. 일정 변경 및 취소·환불 규정</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 38%;"><col style="width: 28%;"><col style="width: 34%;"></colgroup>
-          <thead><tr><th>취소 시점</th><th>취소 수수료</th><th>환급 기준</th></tr></thead>
-          <tbody class="text-center text-[6.5pt]">
-            <tr><td>예식일 31일 전까지</td><td class="font-bold text-emerald-700">없음</td><td>전액 환급</td></tr>
-            <tr><td>예식일 30일 전부터 15일 전까지</td><td class="font-bold text-amber-700">총 계약 금액의 20%</td><td>수수료 공제 후 7영업일 내 환급</td></tr>
-            <tr><td>예식일 14일 전부터 8일 전까지</td><td class="font-bold text-amber-800">총 계약 금액의 30%</td><td>수수료 공제 후 7영업일 내 환급</td></tr>
-            <tr><td>예식일 7일 전부터 4일 전까지</td><td class="font-bold text-rose-600">총 계약 금액의 50%</td><td>수수료 공제 후 7영업일 내 환급</td></tr>
-            <tr><td>예식일 3일 전부터 1일 전까지</td><td class="font-bold text-rose-700">총 계약 금액의 80%</td><td>수수료 공제 후 7영업일 내 환급</td></tr>
-            <tr class="bg-rose-50"><td class="font-bold text-rose-900">예식 당일</td><td class="font-bold text-rose-800">총 계약 금액의 100%</td><td class="text-rose-800 font-bold">환급 불가</td></tr>
-          </tbody>
-        </table>
-        <div class="text-right text-[6pt] text-blue-900 font-bold pb-0.5" id="pRefundConfirmTag">※ 취소 수수료율 및 위약 환불 규정에 대한 의뢰인의 사전 열람 및 확인·동의 완료</div>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">6. 일정 변경 및 취소·환불 규정</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 38%;"><col style="width: 28%;"><col style="width: 34%;"></colgroup>
+            <thead><tr><th>취소 시점</th><th>취소 수수료</th><th>환급 기준</th></tr></thead>
+            <tbody class="doc-center">
+              <tr><td>예식일 31일 전까지</td><td><b style="color:#047857;">없음</b></td><td>전액 환급</td></tr>
+              <tr><td>예식일 30일 전부터 15일 전까지</td><td><b style="color:#b45309;">총 계약 금액의 20%</b></td><td>수수료 공제 후 7영업일 내 환급</td></tr>
+              <tr><td>예식일 14일 전부터 8일 전까지</td><td><b style="color:#92400e;">총 계약 금액의 30%</b></td><td>수수료 공제 후 7영업일 내 환급</td></tr>
+              <tr><td>예식일 7일 전부터 4일 전까지</td><td><b style="color:#e11d48;">총 계약 금액의 50%</b></td><td>수수료 공제 후 7영업일 내 환급</td></tr>
+              <tr><td>예식일 3일 전부터 1일 전까지</td><td><b style="color:#be123c;">총 계약 금액의 80%</b></td><td>수수료 공제 후 7영업일 내 환급</td></tr>
+              <tr style="background:#fff1f2;"><td><b style="color:#881337;">예식 당일</b></td><td><b style="color:#9f1239;">총 계약 금액의 100%</b></td><td><b style="color:#9f1239;">환급 불가</b></td></tr>
+            </tbody>
+          </table>
+          <div class="doc-note-right" id="pRefundConfirmTag">※ 취소 수수료율 및 위약 환불 규정에 대한 의뢰인의 사전 열람 및 확인·동의 완료</div>
+        </section>
 
-        <!-- 7. 사고 발생 시 처리 및 책임 (5대 면책/제한 사유 전문 완벽 수록) -->
-        <div class="doc-section-title">7. 사고 발생 시 처리 및 책임</div>
-        <div class="text-[6pt] text-slate-700 leading-tight space-y-1 border border-slate-300 p-2 rounded bg-slate-50">
-          <p><b>① 서비스 미제공 시 조치:</b> 메리담의 귀책 사유로 서비스 제공이 어려운 경우, 계약자에게 신속히 알리고 인력 교체 등 대체 조치를 취합니다. 이후에도 서비스 제공이 불가능한 경우 전부 미제공 시 이용금액 전액을, 일부 미제공 시 해당 금액을 환급합니다.</p>
-          <p><b>② 사고 통지 및 자료 보존:</b> 서비스 중 축의금 도난·분실 또는 인수인계 불일치가 발생한 경우, 메리담은 계약자에게 지체 없이 알리고 장부, 인수인계서, 촬영 영상 등 관련 자료를 보존합니다. 계약자는 사고 확인 및 관계 기관의 조사에 합리적으로 협조해야 합니다.</p>
-          <p><b>③ 책임 범위 및 피해 확인:</b> 양측은 관련 자료와 조사 결과를 바탕으로 사고 경위, 귀책 정도 및 피해 금액을 확인합니다. 메리담은 귀책 사유와 직접적인 인과관계가 있는 통상손해에 한하여 책임을 부담하며, 축의금 피해액은 객관적인 자료로 확인된 금액을 기준으로 합니다.</p>
-          
-          <div class="p-1.5 bg-white border border-slate-200 rounded text-[5.8pt] space-y-0.5 mt-0.5">
-            <span class="font-bold text-slate-800 block">※ 다음 사유로 발생하거나 확대된 손해는 메리담의 책임을 제한하거나 제외할 수 있습니다:</span>
-            <p>1. 계약자, 혼주, 하객, 예식장 관계자 등 제3자의 고의·과실</p>
-            <p>2. 계약자가 제공한 정보나 지시의 오류·누락</p>
-            <p>3. 천재지변, 화재, 정전, 예식장 통제 등 불가항력</p>
-            <p>4. 계약자의 자료 제출 또는 조사 협조 지연</p>
-            <p>5. 객관적으로 확인하기 어려운 간접손해·기대이익·정신적 손해</p>
+        <!-- 7. 사고 발생 시 처리 및 책임 -->
+        <section class="doc-sec">
+          <h2 class="doc-section-title">7. 사고 발생 시 처리 및 책임</h2>
+          <div class="doc-legal">
+            <p><b>① 서비스 미제공 시 조치:</b> 메리담의 귀책 사유로 서비스 제공이 어려운 경우, 계약자에게 신속히 알리고 인력 교체 등 대체 조치를 취합니다. 이후에도 서비스 제공이 불가능한 경우 전부 미제공 시 이용금액 전액을, 일부 미제공 시 해당 금액을 환급합니다.</p>
+            <p><b>② 사고 통지 및 자료 보존:</b> 서비스 중 축의금 도난·분실 또는 인수인계 불일치가 발생한 경우, 메리담은 계약자에게 지체 없이 알리고 장부, 인수인계서, 촬영 영상 등 관련 자료를 보존합니다. 계약자는 사고 확인 및 관계 기관의 조사에 합리적으로 협조해야 합니다.</p>
+            <p><b>③ 책임 범위 및 피해 확인:</b> 양측은 관련 자료와 조사 결과를 바탕으로 사고 경위, 귀책 정도 및 피해 금액을 확인합니다. 메리담은 귀책 사유와 직접적인 인과관계가 있는 통상손해에 한하여 책임을 부담하며, 축의금 피해액은 객관적인 자료로 확인된 금액을 기준으로 합니다.</p>
+            <div class="doc-legal-list">
+              <span class="doc-legal-list-title">※ 다음 사유로 발생하거나 확대된 손해는 메리담의 책임을 제한하거나 제외할 수 있습니다:</span>
+              <p>1. 계약자, 혼주, 하객, 예식장 관계자 등 제3자의 고의·과실</p>
+              <p>2. 계약자가 제공한 정보나 지시의 오류·누락</p>
+              <p>3. 천재지변, 화재, 정전, 예식장 통제 등 불가항력</p>
+              <p>4. 계약자의 자료 제출 또는 조사 협조 지연</p>
+              <p>5. 객관적으로 확인하기 어려운 간접손해·기대이익·정신적 손해</p>
+            </div>
+            <div class="doc-note-right" id="pDamageStatusText">※ 의뢰인 3개 항 및 책임제한 규정 개별 확인 및 인지 완료필</div>
           </div>
-          <div class="text-blue-900 font-bold pt-0.5 text-right" id="pDamageStatusText">※ 의뢰인 3개 항 및 책임제한 규정 개별 확인 및 인지 완료필</div>
-        </div>
+        </section>
 
         <!-- 8. 개인정보 및 분쟁 해결 -->
-        <div class="doc-section-title">8. 개인정보 및 분쟁해결</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 33%;"><col style="width: 33%;"><col style="width: 34%;"></colgroup>
-          <tr><th>개인정보 수집·이용 동의</th><th>현장 사진 전송 동의</th><th>홍보 목적 사진 사용 동의</th></tr>
-          <tr class="text-center font-bold">
-            <td id="pConsentPrivacy" class="text-blue-800">동의</td>
-            <td id="pConsentPhotoTransfer">-</td>
-            <td id="pConsentMarketing">-</td>
-          </tr>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">8. 개인정보 및 분쟁해결</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 33%;"><col style="width: 33%;"><col style="width: 34%;"></colgroup>
+            <tr><th>개인정보 수집·이용 동의</th><th>현장 사진 전송 동의</th><th>홍보 목적 사진 사용 동의</th></tr>
+            <tr class="doc-center">
+              <td id="pConsentPrivacy" class="doc-accent">동의</td>
+              <td id="pConsentPhotoTransfer" class="doc-em">-</td>
+              <td id="pConsentMarketing" class="doc-em">-</td>
+            </tr>
+          </table>
+        </section>
 
         <!-- 9. 계약 체결 및 전자서명 날인 -->
-        <div class="doc-section-title">9. 계약 체결 및 전자서명 날인</div>
-        <table class="doc-table">
-          <colgroup><col style="width: 50%;"><col style="width: 50%;"></colgroup>
-          <thead><tr><th>의 뢰 인 (예약자)</th><th>대 행 업 체 (메리담)</th></tr></thead>
-          <tbody>
-            <tr>
-              <td class="p-2 align-top">
-                <div class="text-[7pt] space-y-0.5">
-                  <div>성명: <b id="pSignClientName">-</b></div>
-                  <div>연락처: <span id="pSignClientPhone">-</span></div>
-                  <div>서명 상태: <span id="pSignDate" class="text-emerald-700 font-bold">전자서명 체결 완료</span></div>
-                </div>
-                <div class="h-14 flex items-center justify-center mt-1 border border-slate-200 bg-slate-50 rounded relative">
-                  <img id="pSignClientImg" class="max-h-12 max-w-full object-contain" alt="의뢰인 전자서명">
-                  <span id="pSignPlaceholder" class="text-[6.5pt] text-slate-400">서명 대기중</span>
-                </div>
-              </td>
-              <td class="p-2 align-top">
-                <div class="text-[7pt] space-y-0.5">
-                  <div>상호: <b>메리담(MerryDam)</b></div>
-                  <div>대표자: 전형민 (010-8338-2026)</div>
-                  <div>서명 상태: <span id="pAdminSignDate" class="text-emerald-700 font-bold">대표 서명 날인 유효</span></div>
-                </div>
-                <div class="h-14 flex items-center justify-center mt-1 border border-slate-200 bg-slate-50 rounded relative overflow-hidden">
-                  <img id="pSignAdminImg" src="https://i.postimg.cc/2SytvsQT/11111111111.png" onerror="this.onerror=null;this.src='https://placehold.co/100x100/fee2e2/dc2626?text=메리담인';" class="max-h-12 max-w-full object-contain z-10" alt="메리담 사업자 도장">
-                  <span id="pAdminPlaceholder" class="hidden text-slate-500 font-serif font-bold text-[8pt]">대표자 전형민</span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <section class="doc-sec">
+          <h2 class="doc-section-title">9. 계약 체결 및 전자서명 날인</h2>
+          <table class="doc-table">
+            <colgroup><col style="width: 50%;"><col style="width: 50%;"></colgroup>
+            <thead><tr><th>의 뢰 인 (예약자)</th><th>대 행 업 체 (메리담)</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="doc-sign-cell">
+                  <div class="doc-sign-line">
+                    <div>성명: <b id="pSignClientName" class="doc-sign-name">-</b></div>
+                    <div>연락처: <span id="pSignClientPhone">-</span></div>
+                    <div>서명 상태: <span id="pSignDate" class="doc-sign-ok">전자서명 체결 완료</span></div>
+                  </div>
+                  <div class="doc-sign-box">
+                    <img id="pSignClientImg" class="hidden" alt="의뢰인 전자서명">
+                    <span id="pSignPlaceholder" class="doc-sign-placeholder">서명 대기중</span>
+                  </div>
+                </td>
+                <td class="doc-sign-cell">
+                  <div class="doc-sign-line">
+                    <div>상호: <b class="doc-sign-name">메리담(MerryDam)</b></div>
+                    <div>대표자: 전형민 (010-8338-2026)</div>
+                    <div>서명 상태: <span id="pAdminSignDate" class="doc-sign-ok">대표 서명 날인 유효</span></div>
+                  </div>
+                  <div class="doc-sign-box">
+                    <img id="pSignAdminImg" src="https://i.postimg.cc/2SytvsQT/11111111111.png" onerror="this.onerror=null;this.src='https://placehold.co/100x100/fee2e2/dc2626?text=메리담인';" alt="메리담 사업자 도장">
+                    <span id="pAdminPlaceholder" class="hidden doc-sign-placeholder">대표자 전형민</span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
       </div>
 
-      <div class="text-center text-[6.5pt] text-slate-400 border-t border-slate-200 pt-1">
+      <div class="doc-foot">
         --- [ 이 하 여 백 / 본 계약서는 총 2장으로 법적 효력을 가집니다 ] ---
       </div>
     </div>
   </div>
-
   <!-- 서명 모달 -->
   <div id="sigModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -5332,20 +5650,107 @@
       }
     };
 
+    // ── 계약서 PDF·인쇄 레이아웃 자동 맞춤 ───────────────────────────────
+    // A4(96dpi 기준 794 x 1123px) 고정 상자에서 1p·2p 본문 높이를 재고,
+    // 두 페이지에 같은 배율의 글자 크기를 적용해 넘침도 큰 여백도 없게 만든다.
+    const DOC_FIT_MAX = 1.32;   // 너무 커지지 않게 (기준 대비 최대 배율)
+    const DOC_FIT_MIN = 0.62;   // 긴 특약이 들어와도 한 페이지 안에 들어오게
+
+    function applyDocScale(root, k) {
+      const pages = Array.from(root.querySelectorAll('.doc-page'));
+      pages.forEach(p => { p.style.fontSize = ''; });
+      if (!k || Math.abs(k - 1) < 0.004) return;
+      pages.forEach(p => {
+        const base = parseFloat(window.getComputedStyle(p).fontSize) || 13.9;
+        p.style.fontSize = (base * k).toFixed(2) + 'px';
+      });
+    }
+
+    function fitDocPages(root) {
+      const pages = Array.from(root.querySelectorAll('.doc-page'));
+      if (!pages.length) return 1;
+
+      // 측정용 상태: 본문 높이 자동
+      pages.forEach(p => {
+        p.classList.add('doc-measuring');
+        p.style.fontSize = '';
+      });
+
+      const baseSizes = pages.map(p => parseFloat(window.getComputedStyle(p).fontSize) || 13.9);
+      const avail = pages.map(p => {
+        const cs = window.getComputedStyle(p);
+        const inner = p.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+        const foot = p.querySelector('.doc-foot');
+        const footH = foot ? foot.offsetHeight : 0;
+        return Math.max(120, inner - footH - 6);
+      });
+      const fitEls = pages.map(p => p.querySelector('.doc-fit'));
+
+      let k = 1;
+      for (let iter = 0; iter < 6; iter++) {
+        pages.forEach((p, i) => { p.style.fontSize = (baseSizes[i] * k).toFixed(2) + 'px'; });
+        const ratio = Math.min.apply(null, fitEls.map((el, i) => {
+          const need = el ? el.scrollHeight : 0;
+          // 1.5% 여유를 두어 반올림 오차로 한 줄이 페이지 밖으로 밀리지 않게 한다.
+          return need > 0 ? (avail[i] / need) * 0.985 : 1;
+        }));
+        const next = Math.max(DOC_FIT_MIN, Math.min(DOC_FIT_MAX, k * ratio));
+        if (Math.abs(next - k) < 0.005) { k = next; break; }
+        k = next;
+      }
+
+      pages.forEach((p, i) => { p.style.fontSize = (baseSizes[i] * k).toFixed(2) + 'px'; });
+      pages.forEach((p, i) => {
+        const el = fitEls[i];
+        if (!el) return;
+        const need = el.scrollHeight;
+        // 남는 세로 공간은 섹션 사이에 고르게 배분 (모자라면 그대로 두어 잘림 방지)
+        el.style.height = (need <= avail[i] ? avail[i] : need) + 'px';
+        p.classList.remove('doc-measuring');
+      });
+      return k;
+    }
+
+    // 화면에 보이지 않는 사본으로 측정 → 원본에 같은 배율 적용 (인쇄용)
+    function measureDocScaleOnCopy() {
+      const origin = document.getElementById('printOfficialDoc');
+      if (!origin) return 1;
+      const probe = origin.cloneNode(true);
+      probe.classList.add('pdf-render-mode');
+      probe.style.display = 'block';
+      const banner = probe.querySelector('#completedViewBanner');
+      if (banner) banner.remove();
+      document.body.appendChild(probe);
+      try {
+        return fitDocPages(probe);
+      } finally {
+        probe.remove();
+      }
+    }
+
     window.triggerPrintDoc = function() {
       handleFieldChange(true);
       syncPrintDocument();
+      const k = measureDocScaleOnCopy();
+      applyDocScale(document.getElementById('printOfficialDoc'), k);
       window.print();
     };
+
+    if (window.matchMedia) {
+      window.addEventListener('afterprint', function() {
+        const origin = document.getElementById('printOfficialDoc');
+        if (origin) applyDocScale(origin, 1);
+      });
+    }
 
     window.downloadOfficialPdf = async function() {
       handleFieldChange(true);
       syncPrintDocument();
-      showToast('2페이지 정규 규격 PDF를 고선명으로 생성하고 있습니다...', 'info');
+      showToast('A4 규격 고선명 PDF를 생성하고 있습니다...', 'info');
 
       const printOrigin = document.getElementById('printOfficialDoc');
       const clone = printOrigin.cloneNode(true);
-      
+
       clone.classList.add('pdf-render-mode');
       clone.style.display = 'block';
       const bannerInClone = clone.querySelector('#completedViewBanner');
@@ -5354,30 +5759,57 @@
       document.body.appendChild(clone);
 
       try {
+        // 웹폰트·서명 이미지가 모두 준비된 뒤에 캡처해야 글자가 깨지지 않는다.
+        if (document.fonts && document.fonts.ready) {
+          try { await document.fonts.ready; } catch (e) {}
+        }
+        fitDocPages(clone);
+
+        const imgs = Array.from(clone.querySelectorAll('img'));
+        await Promise.all(imgs.map(img => new Promise(res => {
+          if (img.complete && img.naturalWidth) return res();
+          img.addEventListener('load', res, { once: true });
+          img.addEventListener('error', res, { once: true });
+          setTimeout(res, 4000);
+        })));
+
         const { jsPDF } = window.jspdf;
         const pdf = new jsPDF('p', 'mm', 'a4');
-        const pages = clone.querySelectorAll('.a4-page');
+        const pages = Array.from(clone.querySelectorAll('.doc-page'));
 
         for (let i = 0; i < pages.length; i++) {
           const pageCanvas = await html2canvas(pages[i], {
-            scale: 2.0,
+            scale: 2.4,
             useCORS: true,
             logging: false,
             backgroundColor: '#ffffff',
-            windowWidth: 1000
+            windowWidth: 1280,
+            windowHeight: 1600,
+            width: 794,
+            height: 1123,
+            scrollX: 0,
+            scrollY: 0
           });
 
-          const imgData = pageCanvas.toDataURL('image/jpeg', 0.98);
-          if (i > 0) pdf.addPage('a4', 'p');
-          pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+          const imgData = pageCanvas.toDataURL('image/png');
+          if (i > 0) pdf.addPage('a4', 'portrait');
+          pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
         }
 
-        const fileName = `메리담_축의대계약서_${window.currentContract?.clientName || '고객'}.pdf`;
+        const clientName = window.currentContract?.clientName || '고객';
+        pdf.setProperties({
+          title: `메리담 축의대 대행 서비스 간편계약서 - ${clientName}`,
+          subject: window.currentContract?.id || '',
+          author: '메리담(MerryDam)',
+          creator: '메리담 전자계약서'
+        });
+        const fileName = `메리담_축의대계약서_${clientName}.pdf`;
 
         const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
         if (isMobile) {
           const blobUrl = pdf.output('bloburl');
-          window.open(blobUrl, '_blank');
+          const opened = window.open(blobUrl, '_blank');
+          if (!opened) pdf.save(fileName);
         } else {
           pdf.save(fileName);
         }
