@@ -119,9 +119,10 @@
       }
     }
 
-    /* 좁은 화면(휴대폰)에서 완료 계약서를 볼 때: 전체 서식을 비율 그대로 축소 */
+    /* 좁은 화면(휴대폰)에서 완료 계약서를 볼 때: 전체 서식을 비율 그대로 축소
+       (PDF 캡처용 사본은 body 밖에 붙으므로 이 규칙의 영향을 받지 않는다) */
     @media screen and (max-width: 640px) {
-      .doc-page {
+      body.completed-contract-view #printOfficialDoc .doc-page {
         font-size: 8.2pt;
         padding: 22px 16px 16px;
       }
@@ -262,7 +263,7 @@
     .doc-table th,
     .doc-table td {
       border: 1px solid #475569;
-      padding: 0.4em 0.55em;
+      padding: calc(0.4em + var(--row-pad-extra, 0px)) 0.55em;
       vertical-align: middle;
       word-break: keep-all;
       overflow-wrap: break-word;
@@ -338,6 +339,9 @@
       font-size: 0.74em;
       color: #475569;
       line-height: 1.4;
+    }
+    .doc-note-block {
+      display: block;
     }
     .doc-note-right {
       text-align: right;
@@ -2016,10 +2020,10 @@
         <section class="doc-sec">
           <h2 class="doc-section-title">5. 서비스 요금 및 지급</h2>
           <table class="doc-table">
-            <colgroup><col style="width: 14%;"><col style="width: 21%;"><col style="width: 14%;"><col style="width: 21%;"><col style="width: 14%;"><col style="width: 16%;"></colgroup>
+            <colgroup><col style="width: 13%;"><col style="width: 20%;"><col style="width: 13%;"><col style="width: 20%;"><col style="width: 13%;"><col style="width: 21%;"></colgroup>
             <tr><th>기본 요금</th><td id="pFeeBasic" class="doc-center">금 0원</td><th>출장비</th><td id="pFeeTravel" class="doc-center">금 0원</td><th>추가/옵션</th><td id="pFeeExtra" class="doc-center">금 0원</td></tr>
             <tr><th class="doc-rose">할인 금액</th><td colspan="2" id="pFeeDiscount" class="doc-center doc-rose">금 0원</td><th class="doc-total-th">최종 확정 금액</th><td colspan="2" class="doc-total-td doc-center"><b id="pFeeTotal" class="doc-total-value">금 0원</b> <span class="doc-note">(VAT포함)</span></td></tr>
-            <tr><th>계약금</th><td class="doc-center"><b id="pDepositAmount">금 0원</b></td><th>지급 기한</th><td class="doc-center">체결 후 24시간 이내</td><th>잔 금</th><td class="doc-center"><b id="pBalanceAmount">금 0원</b> <span class="doc-note">(예식 3일전)</span></td></tr>
+            <tr><th>계약금</th><td class="doc-center"><b id="pDepositAmount">금 0원</b></td><th>지급 기한</th><td class="doc-center">체결 후 24시간 이내</td><th>잔 금</th><td class="doc-center"><b id="pBalanceAmount">금 0원</b> <span class="doc-note doc-note-block">(예식 3일전)</span></td></tr>
             <tr><th>입금 계좌</th><td colspan="5"><b class="doc-mono">국민은행 208437-04-011488 (예금주: 전형민(메리담))</b> <span id="pFeeConfirmTag" class="doc-tag">[고객 요금 및 지급조건 확인필]</span></td></tr>
           </table>
         </section>
@@ -5652,69 +5656,86 @@
 
     // ── 계약서 PDF·인쇄 레이아웃 자동 맞춤 ───────────────────────────────
     // A4(96dpi 기준 794 x 1123px) 고정 상자에서 1p·2p 본문 높이를 재고,
-    // 두 페이지에 같은 배율의 글자 크기를 적용해 넘침도 큰 여백도 없게 만든다.
-    const DOC_FIT_MAX = 1.32;   // 너무 커지지 않게 (기준 대비 최대 배율)
-    const DOC_FIT_MIN = 0.62;   // 긴 특약이 들어와도 한 페이지 안에 들어오게
+    // 두 페이지에 같은 배율의 글자 크기를 적용한다. 남는 공간은 표 행 높이와
+    // 섹션 간격으로 흡수해 넘침도 큰 여백도 없는 지면을 만든다.
+    const DOC_FIT_MAX = 1.32;      // 기준 대비 최대 확대 배율
+    const DOC_FIT_MIN = 0.62;      // 긴 특약이 들어와도 한 페이지에 들어오는 하한
+    const DOC_ROW_PAD_MAX = 3.5;   // 행 높이로 흡수하는 최대 여백(px, 위/아래 각각)
 
-    function applyDocScale(root, k) {
-      const pages = Array.from(root.querySelectorAll('.doc-page'));
-      pages.forEach(p => { p.style.fontSize = ''; });
-      if (!k || Math.abs(k - 1) < 0.004) return;
-      pages.forEach(p => {
+    function resetDocLayout(root) {
+      if (!root) return;
+      Array.from(root.querySelectorAll('.doc-page')).forEach(p => {
+        p.style.fontSize = '';
+        p.style.removeProperty('--row-pad-extra');
+        const fit = p.querySelector('.doc-fit');
+        if (fit) fit.style.height = '';
+      });
+    }
+
+    function applyDocPlan(root, plan) {
+      resetDocLayout(root);
+      if (!root || !plan) return;
+      Array.from(root.querySelectorAll('.doc-page')).forEach((p, i) => {
         const base = parseFloat(window.getComputedStyle(p).fontSize) || 13.9;
-        p.style.fontSize = (base * k).toFixed(2) + 'px';
+        p.style.fontSize = (base * plan.k).toFixed(2) + 'px';
+        const pad = plan.pads ? plan.pads[i] : 0;
+        if (pad > 0.05) p.style.setProperty('--row-pad-extra', pad.toFixed(2) + 'px');
       });
     }
 
     function fitDocPages(root) {
       const pages = Array.from(root.querySelectorAll('.doc-page'));
-      if (!pages.length) return 1;
+      if (!pages.length) return { k: 1, pads: [] };
 
-      // 측정용 상태: 본문 높이 자동
-      pages.forEach(p => {
-        p.classList.add('doc-measuring');
-        p.style.fontSize = '';
-      });
+      resetDocLayout(root);
+      pages.forEach(p => p.classList.add('doc-measuring'));
 
       const baseSizes = pages.map(p => parseFloat(window.getComputedStyle(p).fontSize) || 13.9);
       const avail = pages.map(p => {
         const cs = window.getComputedStyle(p);
         const inner = p.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
         const foot = p.querySelector('.doc-foot');
-        const footH = foot ? foot.offsetHeight : 0;
-        return Math.max(120, inner - footH - 6);
+        return Math.max(120, inner - (foot ? foot.offsetHeight : 0) - 6);
       });
       const fitEls = pages.map(p => p.querySelector('.doc-fit'));
 
       let k = 1;
-      for (let iter = 0; iter < 6; iter++) {
-        pages.forEach((p, i) => { p.style.fontSize = (baseSizes[i] * k).toFixed(2) + 'px'; });
-        const ratio = Math.min.apply(null, fitEls.map((el, i) => {
+      for (let i = 0; i < 6; i++) {
+        pages.forEach((p, j) => { p.style.fontSize = (baseSizes[j] * k).toFixed(2) + 'px'; });
+        const ratio = Math.min.apply(null, fitEls.map((el, j) => {
           const need = el ? el.scrollHeight : 0;
           // 1.5% 여유를 두어 반올림 오차로 한 줄이 페이지 밖으로 밀리지 않게 한다.
-          return need > 0 ? (avail[i] / need) * 0.985 : 1;
+          return need > 0 ? (avail[j] / need) * 0.985 : 1;
         }));
         const next = Math.max(DOC_FIT_MIN, Math.min(DOC_FIT_MAX, k * ratio));
-        if (Math.abs(next - k) < 0.005) { k = next; break; }
+        if (Math.abs(next - k) < 0.004) { k = next; break; }
         k = next;
       }
 
-      pages.forEach((p, i) => { p.style.fontSize = (baseSizes[i] * k).toFixed(2) + 'px'; });
-      pages.forEach((p, i) => {
-        const el = fitEls[i];
-        if (!el) return;
-        const need = el.scrollHeight;
-        // 남는 세로 공간은 섹션 사이에 고르게 배분 (모자라면 그대로 두어 잘림 방지)
-        el.style.height = (need <= avail[i] ? avail[i] : need) + 'px';
-        p.classList.remove('doc-measuring');
+      const plan = { k: k, pads: [] };
+      pages.forEach((p, j) => {
+        const el = fitEls[j];
+        const rows = (el ? el.querySelectorAll('.doc-table tr').length : 0) || 1;
+        const need = el ? el.scrollHeight : 0;
+        plan.pads.push(Math.max(0, Math.min(DOC_ROW_PAD_MAX, (avail[j] - need) / (rows * 2))));
       });
-      return k;
+      applyDocPlan(root, plan);
+
+      pages.forEach((p, j) => {
+        const el = fitEls[j];
+        if (!el) { p.classList.remove('doc-measuring'); return; }
+        const need = el.scrollHeight;          // 측정 상태(높이 auto)에서 계산
+        p.classList.remove('doc-measuring');
+        // 남는 세로 공간은 섹션 사이에 고르게 배분 (모자라면 그대로 두어 잘림 방지)
+        el.style.height = (need <= avail[j] ? avail[j] : need) + 'px';
+      });
+      return plan;
     }
 
     // 화면에 보이지 않는 사본으로 측정 → 원본에 같은 배율 적용 (인쇄용)
-    function measureDocScaleOnCopy() {
+    function measureDocPlan() {
       const origin = document.getElementById('printOfficialDoc');
-      if (!origin) return 1;
+      if (!origin) return null;
       const probe = origin.cloneNode(true);
       probe.classList.add('pdf-render-mode');
       probe.style.display = 'block';
@@ -5731,15 +5752,14 @@
     window.triggerPrintDoc = function() {
       handleFieldChange(true);
       syncPrintDocument();
-      const k = measureDocScaleOnCopy();
-      applyDocScale(document.getElementById('printOfficialDoc'), k);
+      const plan = measureDocPlan();
+      applyDocPlan(document.getElementById('printOfficialDoc'), plan);
       window.print();
     };
 
     if (window.matchMedia) {
       window.addEventListener('afterprint', function() {
-        const origin = document.getElementById('printOfficialDoc');
-        if (origin) applyDocScale(origin, 1);
+        resetDocLayout(document.getElementById('printOfficialDoc'));
       });
     }
 
@@ -5778,6 +5798,7 @@
         const pages = Array.from(clone.querySelectorAll('.doc-page'));
 
         for (let i = 0; i < pages.length; i++) {
+          // 화면 폭·모바일 뷰포트와 무관하게 항상 같은 크기로 캡처한다.
           const pageCanvas = await html2canvas(pages[i], {
             scale: 2.4,
             useCORS: true,
@@ -5791,9 +5812,9 @@
             scrollY: 0
           });
 
-          const imgData = pageCanvas.toDataURL('image/png');
+          const imgData = pageCanvas.toDataURL('image/jpeg', 0.95);
           if (i > 0) pdf.addPage('a4', 'portrait');
-          pdf.addImage(imgData, 'PNG', 0, 0, 210, 297);
+          pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
         }
 
         const clientName = window.currentContract?.clientName || '고객';
