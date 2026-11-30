@@ -5659,7 +5659,7 @@
     // 두 페이지에 같은 배율의 글자 크기를 적용한다. 남는 공간은 표 행 높이와
     // 섹션 간격으로 흡수해 넘침도 큰 여백도 없는 지면을 만든다.
     const DOC_FIT_MAX = 1.32;      // 기준 대비 최대 확대 배율
-    const DOC_FIT_MIN = 0.62;      // 긴 특약이 들어와도 한 페이지에 들어오는 하한
+    const DOC_FIT_MIN = 0.55;      // 긴 특약이 들어와도 한 페이지에 들어오는 하한
     const DOC_ROW_PAD_MAX = 3.5;   // 행 높이로 흡수하는 최대 여백(px, 위/아래 각각)
 
     function resetDocLayout(root) {
@@ -5699,18 +5699,30 @@
       });
       const fitEls = pages.map(p => p.querySelector('.doc-fit'));
 
-      let k = 1;
-      for (let i = 0; i < 6; i++) {
-        pages.forEach((p, j) => { p.style.fontSize = (baseSizes[j] * k).toFixed(2) + 'px'; });
-        const ratio = Math.min.apply(null, fitEls.map((el, j) => {
-          const need = el ? el.scrollHeight : 0;
-          // 1.5% 여유를 두어 반올림 오차로 한 줄이 페이지 밖으로 밀리지 않게 한다.
-          return need > 0 ? (avail[j] / need) * 0.985 : 1;
-        }));
-        const next = Math.max(DOC_FIT_MIN, Math.min(DOC_FIT_MAX, k * ratio));
-        if (Math.abs(next - k) < 0.004) { k = next; break; }
-        k = next;
+      // 줄바꿈이 한 줄씩 바뀌며 높이가 계단식으로 변하므로 단순 비례 반복은 진동한다.
+      // '들어가는 가장 큰 배율'을 이분 탐색으로 찾아 항상 페이지 안에 안착시킨다.
+      const setK = kk => {
+        pages.forEach((p, j) => { p.style.fontSize = (baseSizes[j] * kk).toFixed(2) + 'px'; });
+      };
+      const fitsAt = kk => {
+        setK(kk);
+        return fitEls.every((el, j) => el && el.scrollHeight <= avail[j] * 0.995);
+      };
+
+      let k;
+      if (!fitsAt(DOC_FIT_MIN)) {
+        k = DOC_FIT_MIN;
+      } else if (fitsAt(DOC_FIT_MAX)) {
+        k = DOC_FIT_MAX;
+      } else {
+        let lo = DOC_FIT_MIN, hi = DOC_FIT_MAX;
+        for (let i = 0; i < 10; i++) {
+          const mid = (lo + hi) / 2;
+          if (fitsAt(mid)) lo = mid; else hi = mid;
+        }
+        k = lo;
       }
+      setK(k);
 
       const plan = { k: k, pads: [] };
       pages.forEach((p, j) => {
