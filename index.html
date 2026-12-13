@@ -466,6 +466,15 @@
       border-top: 1px solid #e2e8f0 !important;
     }
 
+    /* 고객 모드: 관리자 전용 요소(짝꿍코드 관리 등)는 어떤 경우에도 화면에 노출하지 않는다 */
+    body.client-mode .admin-only {
+      display: none !important;
+    }
+    /* 고객 진행 현황 카드는 화면 안내용이므로 PDF 캡처·인쇄 지면에는 절대 포함하지 않는다 */
+    .pdf-render-mode #clientStatusSummaryCard {
+      display: none !important;
+    }
+
     /* 인쇄: A4 한 장 = 문서 한 페이지 */
     @media print {
       @page {
@@ -478,7 +487,7 @@
         margin: 0 !important;
         padding: 0 !important;
       }
-      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, body > header {
+      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, body > header {
         display: none !important;
       }
       #printOfficialDoc {
@@ -659,7 +668,7 @@
         </button>
 
         <!-- 공통 인쇄/PDF 버튼 -->
-        <button onclick="triggerPrintDoc()" class="px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition">
+        <button id="btnPrintHeader" onclick="triggerPrintDoc()" class="px-2.5 sm:px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition">
           <i class="fa-solid fa-print text-slate-500"></i>
           <span class="hidden md:inline">인쇄</span>
         </button>
@@ -1912,7 +1921,7 @@
         </div>
         <div>
           <h4 class="font-extrabold text-sm text-emerald-900">전자계약 체결이 공식 완료되었습니다</h4>
-          <p class="text-xs text-emerald-700 mt-0.5">양 당사자의 전자서명이 날인된 정규 계약서 원본입니다. PDF 저장 또는 인쇄하여 보관하실 수 있습니다.</p>
+          <p id="completedViewBannerDesc" class="text-xs text-emerald-700 mt-0.5">양 당사자의 전자서명이 날인된 정규 계약서 원본입니다. PDF 저장 또는 인쇄하여 보관하실 수 있습니다.</p>
         </div>
       </div>
       <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto">
@@ -1922,6 +1931,69 @@
         <button onclick="triggerPrintDoc()" class="flex-1 sm:flex-initial px-3.5 py-2.5 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center justify-center gap-1.5 transition">
           <i class="fa-solid fa-print"></i> 인쇄하기
         </button>
+      </div>
+    </div>
+
+    <!-- 고객 모드 전용: 현재 계약 진행 상황 카드 (PDF 캡처·인쇄 지면에서는 제외) -->
+    <div id="clientStatusSummaryCard" class="hidden mb-4 p-4 sm:p-5 rounded-2xl bg-white border-2 border-slate-200 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h4 class="font-black text-sm text-slate-900 flex items-center gap-1.5">
+          <i class="fa-solid fa-clipboard-check text-brand-600"></i>
+          <span>현재 계약 진행 상황</span>
+        </h4>
+        <span id="clientStatusDocNo" class="text-[10.5px] font-mono font-bold text-slate-400 truncate">-</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <span class="text-[10.5px] font-bold text-slate-500 block">예식 D-Day</span>
+          <span id="clientStatusDDay" class="text-lg font-black text-slate-900 block leading-tight mt-0.5">-</span>
+          <span id="clientStatusWeddingInfo" class="text-[11px] text-slate-600 block mt-1 leading-snug break-keep">-</span>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <span class="text-[10.5px] font-bold text-slate-500 block">계약금</span>
+          <span id="clientStatusDepositBadge" class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-800 border border-amber-300">-</span>
+          <div id="clientStatusDepositAccount" class="mt-2 space-y-1.5">
+            <span class="text-[11px] text-slate-700 block leading-snug">
+              <b class="font-black">국민은행 208437-04-011488</b><br>
+              예금주: 전형민(메리담)
+            </span>
+            <button type="button" onclick="copyDepositAccount()" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-slate-100 border border-slate-300 text-[10.5px] font-bold text-slate-700 transition">
+              <i class="fa-regular fa-copy"></i> 계좌번호 복사
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <span class="text-[10.5px] font-bold text-slate-500 block">잔금</span>
+          <span id="clientStatusBalanceBadge" class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-black bg-slate-200 text-slate-700 border border-slate-300">-</span>
+          <span id="clientStatusBalanceDue" class="text-[11px] text-slate-600 block mt-1.5 leading-snug break-keep">-</span>
+        </div>
+      </div>
+
+      <!-- 짝꿍코드: 서명 완료 + 계약금 완납일 때만 노출 (사용한 코드 / 부여받은 코드) -->
+      <div id="clientStatusBuddyBox" class="hidden mt-2.5 p-3 rounded-xl bg-purple-50/70 border border-purple-200">
+        <span class="text-[11px] font-black text-purple-900 flex items-center gap-1 mb-1.5">
+          <i class="fa-solid fa-ticket text-purple-600"></i> 짝꿍코드
+        </span>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-purple-100">
+            <div class="min-w-0">
+              <span class="text-[10px] font-bold text-slate-500 block">사용한 짝꿍코드</span>
+              <span id="clientStatusUsedBuddy" class="font-mono font-black text-xs text-slate-800 block truncate">-</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-purple-100">
+            <div class="min-w-0">
+              <span class="text-[10px] font-bold text-slate-500 block">부여받은 내 짝꿍코드</span>
+              <span id="clientStatusMyBuddy" class="font-mono font-black text-xs text-purple-800 block truncate">-</span>
+            </div>
+            <button type="button" id="clientStatusBuddyCopyBtn" onclick="copyClientBuddyCode()" class="shrink-0 w-7 h-7 rounded-md bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center transition" title="짝꿍코드 복사">
+              <i class="fa-regular fa-copy text-[11px]"></i>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2372,6 +2444,43 @@
           <span>체결 완료된 정규 계약서 확인하기</span>
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- 고객 모드: 전자서명 완료 후 계약금 미입금 상태에서 PDF·인쇄 요청 시 계좌 안내 모달 -->
+  <div id="depositRequiredModal" class="hidden fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 border border-amber-200">
+      <div class="text-center">
+        <div class="w-12 h-12 bg-amber-100 text-amber-600 rounded-2xl flex items-center justify-center mx-auto text-xl mb-3">
+          <i class="fa-solid fa-coins"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-900">계약금 입금 후 다운로드·인쇄가 가능합니다</h3>
+        <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+          전자서명은 정상적으로 완료되었습니다.<br>
+          다만 계약금 입금 확인 전에는 계약서 PDF 다운로드 및 인쇄가 제한됩니다.
+        </p>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-slate-500">입금할 계약금</span>
+          <span id="depositModalAmount" class="text-sm font-black text-slate-900">100,000원</span>
+        </div>
+        <div class="pt-2 border-t border-slate-200">
+          <span class="text-[11px] font-bold text-slate-500 block">입금 계좌</span>
+          <span class="text-xs font-black text-slate-900 block mt-0.5">국민은행 208437-04-011488</span>
+          <span class="text-[11px] font-bold text-slate-600 block">예금주: 전형민(메리담)</span>
+          <button type="button" onclick="copyDepositAccount()" class="mt-2 w-full py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-[11px] font-bold text-slate-800 flex items-center justify-center gap-1.5 transition">
+            <i class="fa-regular fa-copy"></i> 계좌번호 복사
+          </button>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-slate-700 leading-relaxed bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+        입금 후 <b class="text-emerald-800">메리담에서 완납 확인 처리</b>를 하면, 이 화면에서 즉시 PDF 저장·인쇄가 가능해집니다.
+      </p>
+
+      <button type="button" onclick="closeDepositRequiredModal()" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-black transition">확인</button>
     </div>
   </div>
 
@@ -2932,6 +3041,7 @@
       document.getElementById('clientAuthFormBox')?.classList.add('hidden');
       document.getElementById('clientExpiredLockBox')?.classList.add('hidden');
       document.getElementById('clientDeletedLockBox')?.classList.remove('hidden');
+      document.getElementById('clientStatusSummaryCard')?.classList.add('hidden');
     };
 
     function isContractExpired(c) {
@@ -3426,7 +3536,9 @@
         window.appMode = 'client';
         applyClientFieldLocks();
         document.getElementById('clientShieldOverlay')?.classList.remove('hidden');
+        document.body.classList.add('client-mode');
         document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+        applyClientGateUI(null);
         document.getElementById('clientGuideAlert')?.classList.remove('hidden');
         document.getElementById('roleBadge').textContent = '의뢰인 서명 모드';
         document.getElementById('roleBadge').className = 'text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-700 border border-red-200';
@@ -3447,6 +3559,8 @@
         setTimeout(() => { document.getElementById('clientAuthInput')?.focus(); }, 50);
       } else {
         window.appMode = 'admin';
+        document.body.classList.remove('client-mode');
+        applyClientGateUI(null);
         document.getElementById('clientShieldOverlay')?.classList.add('hidden');
         document.getElementById('clientGuideAlert')?.classList.add('hidden');
         if (!isAdminAuthenticated) {
@@ -4370,6 +4484,7 @@
       calculateTotalFees();
       renderSignatureState(c);
       syncPrintDocument();
+      applyClientGateUI(c);
     };
 
     // 의뢰인 성명 표시용 정규화: 앞뒤 공백과 중복 공백만 정리하고 글자수는 제한하지 않는다.
@@ -5519,6 +5634,7 @@
         renderSignatureState(window.currentContract);
         syncPrintDocument();
         await window.saveContractToCloud(window.currentContract);
+        applyClientGateUI(window.currentContract);
       }
       
       const c = window.currentContract;
@@ -5528,12 +5644,243 @@
       document.getElementById('clientSubmitSuccessModal').classList.remove('hidden');
     };
 
+    // ── 고객 모드: 전자서명 · 계약금 입금 게이트 ─────────────────────────────
+    // 고객 모드에서는 ① 전자서명 완료 전에는 출력물(PDF·인쇄)을 막고,
+    // ② 서명은 완료했지만 계약금이 미납이면 입금 계좌 안내 모달을 띄운다.
+    // 관리자 모드는 작성·검토·보관용이므로 언제나 그대로 허용한다.
+    const DEPOSIT_BANK = '국민은행';
+    const DEPOSIT_ACCOUNT = '208437-04-011488';
+
+    function mdIsTrue(v) { return v === true || v === 'true'; }
+
+    function getClientGateState(c) {
+      const contract = (c === undefined || c === null) ? (window.currentContract || {}) : c;
+      return {
+        isClient: window.appMode === 'client',
+        signed: mdIsTrue(contract.clientSigned),
+        depositPaid: mdIsTrue(contract.depositPaid),
+        balancePaid: mdIsTrue(contract.balancePaid)
+      };
+    }
+    window.getClientGateState = getClientGateState;
+
+    // 금액 필드는 숫자든 '100,000' 문자열이든 같은 값으로 읽는다 (앱의 다른 화면과 동일한 parseMoney 기준)
+    function getContractDepositAmount(c) {
+      const contract = (c === undefined || c === null) ? (window.currentContract || {}) : c;
+      const raw = (contract.depositAmount === undefined || contract.depositAmount === null || contract.depositAmount === '')
+        ? FIXED_DEPOSIT_AMOUNT
+        : parseMoney(contract.depositAmount);
+      return Math.max(0, raw);
+    }
+
+    // 상단 헤더 PDF·인쇄 버튼: 고객 모드 + 전자서명 미완료일 때만 숨긴다.
+    function updateHeaderDocButtons(state) {
+      const hide = state.isClient && !state.signed;
+      ['btnPrintHeader', 'btnDownloadPdfHeader'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle('hidden', hide);
+      });
+    }
+
+    // 게이트 통과 검사: 통과하면 true, 막히면 안내 후 false
+    function passClientGate() {
+      const state = getClientGateState();
+      if (!state.isClient) return true;
+      if (!state.signed) {
+        updateHeaderDocButtons(state);
+        showToast('전자서명 완료 후 계약서 PDF 저장 및 인쇄가 가능합니다.', 'warning');
+        return false;
+      }
+      if (!state.depositPaid) {
+        openDepositRequiredModal(window.currentContract);
+        return false;
+      }
+      return true;
+    }
+
+    // Asia/Seoul 기준 '오늘'(자정 기준) 날짜 키 YYYY-MM-DD
+    function getSeoulTodayKey() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      } catch (e) {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+    }
+
+    function dateKeyToUtcMs(key) {
+      const m = String(key || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return isNaN(ms) ? null : ms;
+    }
+
+    function shiftDateKey(key, days) {
+      const ms = dateKeyToUtcMs(key);
+      if (ms === null) return '';
+      const d = new Date(ms + days * 86400000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    }
+
+    // 고객 완료 화면: 현재 계약 진행 상황 카드 (D-Day · 계약금 · 잔금 · 짝꿍코드)
+    function renderClientStatusSummary(c) {
+      const card = document.getElementById('clientStatusSummaryCard');
+      if (!card) return;
+
+      const contract = (c === undefined || c === null) ? (window.currentContract || {}) : c;
+      const state = getClientGateState(contract);
+      const inCompletedView = document.body.classList.contains('completed-contract-view');
+
+      if (!state.isClient || !state.signed || !inCompletedView) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+
+      const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = (text === undefined || text === null) ? '' : text; };
+
+      setText('clientStatusDocNo', contract.id || '');
+
+      // 1) 예식 D-Day — 한국 시간 자정 기준 일수 차이
+      const wedKey = String(contract.weddingDate || '').trim();
+      const todayMs = dateKeyToUtcMs(getSeoulTodayKey());
+      const wedMs = dateKeyToUtcMs(wedKey);
+      const ddayEl = document.getElementById('clientStatusDDay');
+      let ddayText = '예식일 미정';
+      let ddayTone = 'text-slate-500';
+      if (wedMs !== null && todayMs !== null) {
+        const diffDays = Math.round((wedMs - todayMs) / 86400000);
+        if (diffDays > 0) { ddayText = `D-${diffDays}`; ddayTone = 'text-brand-600'; }
+        else if (diffDays === 0) { ddayText = 'D-Day (오늘 예식)'; ddayTone = 'text-rose-600'; }
+        else { ddayText = '예식 완료'; ddayTone = 'text-slate-400'; }
+      }
+      if (ddayEl) {
+        ddayEl.textContent = ddayText;
+        ddayEl.className = `text-lg font-black block leading-tight mt-0.5 ${ddayTone}`;
+      }
+      const weddingParts = [
+        wedKey ? wedKey.replace(/-/g, '.') : '일자 미정',
+        contract.weddingTime || '',
+        contract.weddingHall || ''
+      ].filter(Boolean);
+      setText('clientStatusWeddingInfo', weddingParts.join(' · '));
+
+      // 2) 계약금 — 관리자 화면과 같은 기준(요금 합계 - 계약금 = 잔금)으로 계산
+      const feeTotal = parseMoney(contract.feeTotal);
+      const rawDeposit = getContractDepositAmount(contract);
+      const effectiveDeposit = feeTotal > 0 ? Math.min(feeTotal, rawDeposit) : rawDeposit;
+      const effectiveBalance = feeTotal > 0
+        ? Math.max(0, feeTotal - effectiveDeposit)
+        : Math.max(0, parseMoney(contract.balanceAmount));
+
+      const depBadge = document.getElementById('clientStatusDepositBadge');
+      if (depBadge) {
+        depBadge.textContent = state.depositPaid
+          ? `계약금 완납 ${effectiveDeposit.toLocaleString()}원`
+          : `계약금 입금 대기 ${effectiveDeposit.toLocaleString()}원`;
+        depBadge.className = 'inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-black border '
+          + (state.depositPaid
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+              : 'bg-amber-100 text-amber-800 border-amber-300');
+      }
+      const depAccountBox = document.getElementById('clientStatusDepositAccount');
+      if (depAccountBox) depAccountBox.classList.toggle('hidden', state.depositPaid);
+
+      // 3) 잔금 안내
+      const balBadge = document.getElementById('clientStatusBalanceBadge');
+      if (balBadge) {
+        balBadge.textContent = state.balancePaid
+          ? '잔금 완납'
+          : `남은 잔금 ${effectiveBalance.toLocaleString()}원`;
+        balBadge.className = 'inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-full text-[11px] font-black border '
+          + (state.balancePaid
+              ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+              : 'bg-rose-100 text-rose-800 border-rose-300');
+      }
+      const balDue = document.getElementById('clientStatusBalanceDue');
+      if (balDue) {
+        if (state.balancePaid) {
+          balDue.textContent = '잔금까지 모두 완납되었습니다.';
+        } else {
+          const dueKey = shiftDateKey(wedKey, -3);
+          balDue.textContent = dueKey
+            ? `예식 3일 전(${dueKey})까지 입금`
+            : '예식 3일 전까지 입금';
+        }
+      }
+
+      // 4) 짝꿍코드 — 서명 완료 + 계약금 완납일 때만 노출 (사용한 코드 / 부여받은 코드)
+      const buddyBox = document.getElementById('clientStatusBuddyBox');
+      const usedCode = String(contract.usedBuddyCode || '').trim().toUpperCase();
+      const myCode = String(contract.buddyCode || '').trim().toUpperCase();
+      if (buddyBox) buddyBox.classList.toggle('hidden', !state.depositPaid);
+      setText('clientStatusUsedBuddy', usedCode || '미사용');
+      setText('clientStatusMyBuddy', myCode || '미발급');
+      const buddyCopyBtn = document.getElementById('clientStatusBuddyCopyBtn');
+      if (buddyCopyBtn) buddyCopyBtn.classList.toggle('hidden', !myCode);
+    }
+    window.renderClientStatusSummary = renderClientStatusSummary;
+
+    // 화면 상태(헤더 버튼 · 완료 배너 문구 · 현황 카드)를 한 번에 갱신
+    function applyClientGateUI(c) {
+      const state = getClientGateState(c);
+      updateHeaderDocButtons(state);
+
+      const descEl = document.getElementById('completedViewBannerDesc');
+      if (descEl) {
+        descEl.textContent = (state.isClient && !state.depositPaid)
+          ? '전자서명은 완료되었습니다. 계약금 입금 확인 후 PDF 저장·인쇄가 가능합니다.'
+          : '양 당사자의 전자서명이 날인된 정규 계약서 원본입니다. PDF 저장 또는 인쇄하여 보관하실 수 있습니다.';
+      }
+
+      renderClientStatusSummary(c);
+    }
+    window.applyClientGateUI = applyClientGateUI;
+
+    function openDepositRequiredModal(c) {
+      const amountEl = document.getElementById('depositModalAmount');
+      if (amountEl) amountEl.textContent = `${getContractDepositAmount(c).toLocaleString()}원`;
+      document.getElementById('depositRequiredModal')?.classList.remove('hidden');
+    }
+    window.openDepositRequiredModal = openDepositRequiredModal;
+
+    window.closeDepositRequiredModal = function() {
+      document.getElementById('depositRequiredModal')?.classList.add('hidden');
+    };
+
+    // 클립보드 복사: 가능하면 최신 API, 안 되면 기존 textarea 방식으로 대체
+    function copyTextSmart(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text).catch(() => copyTextToClipboard(text));
+          return;
+        }
+      } catch (e) {}
+      copyTextToClipboard(text);
+    }
+
+    window.copyDepositAccount = function() {
+      copyTextSmart(`${DEPOSIT_BANK} ${DEPOSIT_ACCOUNT}`);
+      showToast('입금 계좌번호가 복사되었습니다.', 'success');
+    };
+
+    window.copyClientBuddyCode = function() {
+      const myCode = String(window.currentContract?.buddyCode || '').trim().toUpperCase();
+      if (!myCode) {
+        showToast('발급된 짝꿍코드가 없습니다.', 'warning');
+        return;
+      }
+      copyTextSmart(myCode);
+      showToast(`내 짝꿍코드 [${myCode}]가 복사되었습니다.`, 'success');
+    };
+
     window.goToCompletedContractView = function() {
       document.getElementById('clientSubmitSuccessModal').classList.add('hidden');
       document.getElementById('clientShieldOverlay')?.classList.add('hidden');
       syncPrintDocument();
       document.body.classList.add('completed-contract-view');
       document.getElementById('completedViewBanner')?.classList.remove('hidden');
+      applyClientGateUI(window.currentContract);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       showToast('체결 완료된 공식 계약서 원본입니다.', 'success');
     };
@@ -5753,6 +6100,7 @@
       probe.style.display = 'block';
       const banner = probe.querySelector('#completedViewBanner');
       if (banner) banner.remove();
+      probe.querySelector('#clientStatusSummaryCard')?.remove();
       document.body.appendChild(probe);
       try {
         return fitDocPages(probe);
@@ -5762,6 +6110,7 @@
     }
 
     window.triggerPrintDoc = function() {
+      if (!passClientGate()) return;
       handleFieldChange(true);
       syncPrintDocument();
       const plan = measureDocPlan();
@@ -5776,6 +6125,7 @@
     }
 
     window.downloadOfficialPdf = async function() {
+      if (!passClientGate()) return;
       handleFieldChange(true);
       syncPrintDocument();
       showToast('A4 규격 고선명 PDF를 생성하고 있습니다...', 'info');
@@ -5787,6 +6137,7 @@
       clone.style.display = 'block';
       const bannerInClone = clone.querySelector('#completedViewBanner');
       if (bannerInClone) bannerInClone.remove();
+      clone.querySelector('#clientStatusSummaryCard')?.remove();
 
       document.body.appendChild(clone);
 
