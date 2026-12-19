@@ -2561,7 +2561,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { initializeFirestore, doc, setDoc, getDoc, getDocFromServer, collection, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { initializeFirestore, doc, setDoc, getDoc, getDocFromServer, collection, onSnapshot, query, where, getDocsFromServer } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -2962,7 +2962,8 @@
 
       const runQuery = async (colRef) => {
         // usedBuddyCode는 저장 시 대문자로 정규화되므로 내 짝꿍코드와 같은 문서만 조회
-        const snap = await getDocs(query(colRef, where('usedBuddyCode', '==', myCode)));
+        // getDocs는 오프라인에서도 빈 결과(0명)로 성공 처리될 수 있어, 실패를 정확히 구분하는 getDocsFromServer로 서버 조회한다.
+        const snap = await getDocsFromServer(query(colRef, where('usedBuddyCode', '==', myCode)));
         const rows = [];
         snap.forEach(d => rows.push({ id: d.id, data: d.data() }));
         return rows;
