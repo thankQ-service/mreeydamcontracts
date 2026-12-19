@@ -488,7 +488,7 @@
         margin: 0 !important;
         padding: 0 !important;
       }
-      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
+      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddyCodePickerModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
         display: none !important;
       }
       #printOfficialDoc {
@@ -1567,8 +1567,17 @@
             <!-- 사용한 짝꿍코드 (추천인 코드 입력) -->
             <div class="p-2.5 bg-white border border-purple-200 rounded-lg space-y-1.5">
               <label class="block text-[11px] font-bold text-slate-700">2. 사용한 짝꿍코드 (소개받은 추천인 코드)</label>
-              <input type="text" id="usedBuddyCodeInput" list="buddyCodeDatalist" oninput="handleBuddyInputChange()" placeholder="예: MERRY0001 또는 MERRY0019" class="w-full p-2 border border-slate-300 rounded-md font-mono font-bold uppercase focus:outline-hidden focus:border-purple-500">
+              <div class="flex items-stretch gap-1.5">
+                <input type="text" id="usedBuddyCodeInput" oninput="handleBuddyInputChange()" placeholder="예: MERRY0001 또는 MERRY0019" class="flex-1 min-w-0 p-2 border border-slate-300 rounded-md font-mono font-bold uppercase focus:outline-hidden focus:border-purple-500">
+                <button type="button" onclick="openBuddyCodePicker()" class="admin-only shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-md bg-purple-600 hover:bg-purple-700 active:bg-purple-800 text-white text-[11px] font-extrabold shadow-xs transition cursor-pointer whitespace-nowrap">
+                  <i class="fa-solid fa-list-ul text-[10px]"></i>
+                  <span>목록 선택</span>
+                </button>
+              </div>
               <datalist id="buddyCodeDatalist"></datalist>
+              <button type="button" onclick="openBuddyCodePicker()" class="admin-only block text-[10.5px] font-bold text-purple-700 hover:text-purple-900 underline underline-offset-2">
+                목록에서 이름·짝꿍코드로 찾아 선택하기 (휴대폰에서 탭) →
+              </button>
               <div id="usedBuddyMatchStatus" class="text-[10.5px] font-semibold text-slate-500">
                 추천인 코드를 입력하면 자동 매칭됩니다. (신규 10,000원 할인)
               </div>
@@ -2443,6 +2452,39 @@
           </button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 관리자 전용 짝꿍코드 목록 선택 모달 (모바일 바텀시트형 · 고객 화면 비노출) -->
+  <div id="buddyCodePickerModal" class="hidden admin-only fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if (event.target === this) closeBuddyCodePicker()">
+    <div class="bg-white w-full sm:max-w-md max-h-[88vh] sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-purple-100 flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-4 pt-4 pb-3 border-b border-slate-100">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check text-purple-600"></i>
+            <span>짝꿍코드 목록 선택</span>
+          </h3>
+          <p id="buddyCodePickerCount" class="text-[11px] text-slate-500 font-semibold mt-0.5">전체 0개 · 표시 0개</p>
+        </div>
+        <button type="button" onclick="closeBuddyCodePicker()" aria-label="닫기" class="shrink-0 w-9 h-9 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+
+      <div class="px-4 pt-3 pb-2.5 space-y-2 border-b border-slate-100">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="search" id="buddyCodePickerSearch" oninput="renderBuddyCodePickerList()" onkeydown="if (event.key === 'Escape') closeBuddyCodePicker()" placeholder="이름 · 짝꿍코드 · 예식일 검색" autocomplete="off" class="w-full pl-8 pr-3 py-2.5 border-2 border-purple-200 focus:border-purple-500 rounded-xl text-sm font-semibold text-slate-900 focus:outline-hidden">
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span id="buddyCodePickerCurrent" class="text-[10.5px] font-bold text-slate-500 truncate">현재 선택: 없음</span>
+          <button type="button" onclick="clearUsedBuddyCodeFromPicker()" class="shrink-0 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold transition">
+            선택 해제 (비우기)
+          </button>
+        </div>
+      </div>
+
+      <div id="buddyCodePickerList" class="flex-1 overflow-y-auto divide-y divide-slate-100 overscroll-contain"></div>
     </div>
   </div>
 
@@ -4844,6 +4886,143 @@
       if (totEl) {
         totEl.textContent = `짝꿍 총 예상 할인액: ${totalDisc.toLocaleString()}원 (사용할인 ${useDisc.toLocaleString()}원 + 추천할인 ${refDisc.toLocaleString()}원)`;
       }
+    };
+
+    // ==================== 관리자 전용 짝꿍코드 모바일 목록 선택기 ====================
+
+    function getBuddyPickerCandidates() {
+      const c = window.currentContract;
+      const { entries } = buildBuddyDirectory();
+      const seen = {};
+      const list = [];
+      entries.forEach(e => {
+        if (!e.buddyCode) return;
+        if (c && e.id === c.id) return; // 현재 계약서 본인 코드 제외
+        if (seen[e.buddyCode]) return; // 같은 코드는 첫 항목만
+        seen[e.buddyCode] = true;
+        list.push(e);
+      });
+      const dateVal = (d) => {
+        const s = String(d || '').trim();
+        return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+      };
+      list.sort((a, b) => {
+        const ea = !!(a.expiryInfo && a.expiryInfo.expired);
+        const eb = !!(b.expiryInfo && b.expiryInfo.expired);
+        if (ea !== eb) return ea ? 1 : -1; // 1년 유효기간 유지중 우선
+        const da = dateVal(a.weddingDate);
+        const db = dateVal(b.weddingDate);
+        if (da !== db) {
+          if (!da) return 1;
+          if (!db) return -1;
+          return db.localeCompare(da); // 예식일 최신순
+        }
+        return a.buddyCode.localeCompare(b.buddyCode); // 코드순
+      });
+      return list;
+    }
+
+    window.openBuddyCodePicker = function() {
+      if (window.appMode !== 'admin') return;
+      const modal = document.getElementById('buddyCodePickerModal');
+      if (!modal) return;
+      const searchEl = document.getElementById('buddyCodePickerSearch');
+      if (searchEl) searchEl.value = '';
+      renderBuddyCodePickerList();
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    };
+
+    window.closeBuddyCodePicker = function() {
+      const modal = document.getElementById('buddyCodePickerModal');
+      if (modal) modal.classList.add('hidden');
+      document.body.style.overflow = '';
+    };
+
+    window.renderBuddyCodePickerList = function() {
+      if (window.appMode !== 'admin') return;
+      const listEl = document.getElementById('buddyCodePickerList');
+      if (!listEl) return;
+      const countEl = document.getElementById('buddyCodePickerCount');
+      const curEl = document.getElementById('buddyCodePickerCurrent');
+      const q = String(document.getElementById('buddyCodePickerSearch')?.value || '').trim().toUpperCase();
+      const c = window.currentContract;
+      const usedCode = String(c && c.usedBuddyCode || document.getElementById('usedBuddyCodeInput')?.value || '').trim().toUpperCase();
+      const { codeMap } = buildBuddyDirectory();
+      const owner = usedCode ? codeMap[usedCode] : null;
+      if (curEl) {
+        curEl.textContent = usedCode
+          ? `현재 선택: ${usedCode}${owner ? ' (' + owner.name + ')' : ' (미등록 코드)'}`
+          : '현재 선택: 없음';
+      }
+
+      const all = getBuddyPickerCandidates();
+      const filtered = q
+        ? all.filter(e => `${e.name} ${e.buddyCode} ${e.weddingDate || ''}`.toUpperCase().includes(q))
+        : all;
+
+      if (countEl) {
+        countEl.textContent = `전체 ${all.length}개 · 표시 ${filtered.length}개`;
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="px-4 py-10 text-center text-xs font-bold text-slate-400">${all.length === 0 ? '선택할 수 있는 짝꿍코드가 없습니다.' : '검색 조건에 맞는 짝꿍코드가 없습니다.'}</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(e => {
+        const expired = !!(e.expiryInfo && e.expiryInfo.expired);
+        const expBadge = expired
+          ? '<span class="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-extrabold whitespace-nowrap">기간만료</span>'
+          : '<span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold whitespace-nowrap">유지중</span>';
+        const srcBadge = e.source === 'manual'
+          ? '<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-extrabold whitespace-nowrap">기존수기</span>'
+          : '<span class="px-1.5 py-0.5 rounded-md bg-purple-100 text-purple-700 border border-purple-200 text-[10px] font-extrabold whitespace-nowrap">계약</span>';
+        const isSelected = !!(usedCode && e.buddyCode === usedCode);
+        const expText = (e.expiryInfo && e.expiryInfo.expiryStr) ? `<span class="text-[10px] font-semibold text-slate-400">~${escapeHtml(e.expiryInfo.expiryStr)}</span>` : '';
+        const wDate = e.weddingDate ? `예식 ${escapeHtml(e.weddingDate)}` : '예식일 미정';
+        return `<button type="button" data-code="${escapeHtml(e.buddyCode)}" onclick="selectBuddyCodeFromPicker(this.dataset.code)" class="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-purple-50 active:bg-purple-100 transition ${isSelected ? 'bg-purple-50' : ''}">
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-black text-purple-900 text-sm tracking-tight">${escapeHtml(e.buddyCode)}</span>
+              ${srcBadge}
+              ${expBadge}
+              ${expText}
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <span class="font-extrabold text-slate-900 truncate max-w-[60%]">${escapeHtml(e.name)}</span>
+              <span class="text-slate-500 font-semibold">${wDate}</span>
+            </div>
+          </div>
+          <i class="fa-solid ${isSelected ? 'fa-circle-check text-purple-600' : 'fa-chevron-right text-slate-300'} text-sm shrink-0"></i>
+        </button>`;
+      }).join('');
+    };
+
+    window.selectBuddyCodeFromPicker = function(code) {
+      if (window.appMode !== 'admin' || !window.currentContract) return;
+      const clean = String(code || '').trim().toUpperCase();
+      if (!clean) return;
+      const { codeMap } = buildBuddyDirectory();
+      const owner = codeMap[clean];
+      const inputEl = document.getElementById('usedBuddyCodeInput');
+      if (inputEl) inputEl.value = clean;
+      window.currentContract.usedBuddyCode = clean;
+      renderContractBuddyPanel();
+      handleFieldChange();
+      closeBuddyCodePicker();
+      showToast(`추천인 코드 [${escapeHtml(clean)}]${owner ? ` (${escapeHtml(owner.name)})` : ''}이 선택되었습니다.`, 'success');
+    };
+
+    window.clearUsedBuddyCodeFromPicker = function() {
+      if (window.appMode !== 'admin' || !window.currentContract) return;
+      const inputEl = document.getElementById('usedBuddyCodeInput');
+      if (inputEl) inputEl.value = '';
+      window.currentContract.usedBuddyCode = '';
+      renderContractBuddyPanel();
+      handleFieldChange();
+      closeBuddyCodePicker();
+      showToast('선택한 추천인 짝꿍코드가 비워졌습니다.', 'info');
     };
 
     window.applyBuddyDiscountToContract = function() {
