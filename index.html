@@ -470,8 +470,9 @@
     body.client-mode .admin-only {
       display: none !important;
     }
-    /* 고객 진행 현황 카드는 화면 안내용이므로 PDF 캡처·인쇄 지면에는 절대 포함하지 않는다 */
-    .pdf-render-mode #clientStatusSummaryCard {
+    /* 고객 진행 현황 카드·후기 이벤트 카드는 화면 안내용이므로 PDF 캡처·인쇄 지면에는 절대 포함하지 않는다 */
+    .pdf-render-mode #clientStatusSummaryCard,
+    .pdf-render-mode #clientReviewEventCard {
       display: none !important;
     }
 
@@ -487,7 +488,7 @@
         margin: 0 !important;
         padding: 0 !important;
       }
-      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, body > header {
+      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
         display: none !important;
       }
       #printOfficialDoc {
@@ -1972,28 +1973,77 @@
         </div>
       </div>
 
-      <!-- 짝꿍코드: 서명 완료 + 계약금 완납일 때만 노출 (사용한 코드 / 부여받은 코드) -->
-      <div id="clientStatusBuddyBox" class="hidden mt-2.5 p-3 rounded-xl bg-purple-50/70 border border-purple-200">
-        <span class="text-[11px] font-black text-purple-900 flex items-center gap-1 mb-1.5">
-          <i class="fa-solid fa-ticket text-purple-600"></i> 짝꿍코드
-        </span>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-purple-100">
+      <!-- 짝꿍코드 · 추천 혜택: 서명 완료 + 계약금 완납일 때만 노출 -->
+      <div id="clientStatusBuddyBox" class="hidden mt-2.5 p-3 rounded-xl border border-purple-200" style="background: linear-gradient(180deg, #faf5ff 0%, #f5f3ff 100%);">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-[11.5px] font-black text-purple-900 flex items-center gap-1">
+            <i class="fa-solid fa-ticket text-purple-600"></i> 내 짝꿍코드 · 추천 혜택
+          </span>
+          <span id="clientStatusBuddyExp" class="text-[9.5px] font-bold text-purple-700 bg-white border border-purple-200 px-1.5 py-0.5 rounded-full whitespace-nowrap">-</span>
+        </div>
+
+        <div class="grid grid-cols-[1.25fr_0.75fr] gap-2 mb-2">
+          <div class="flex items-center justify-between gap-1.5 p-2 rounded-lg bg-white border border-purple-100">
             <div class="min-w-0">
-              <span class="text-[10px] font-bold text-slate-500 block">사용한 짝꿍코드</span>
-              <span id="clientStatusUsedBuddy" class="font-mono font-black text-xs text-slate-800 block truncate">-</span>
+              <span class="text-[9.5px] font-bold text-slate-500 block">내 짝꿍코드</span>
+              <span id="clientStatusMyBuddy" class="font-mono font-black text-[13px] text-purple-800 block truncate mt-0.5">-</span>
             </div>
-          </div>
-          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-purple-100">
-            <div class="min-w-0">
-              <span class="text-[10px] font-bold text-slate-500 block">부여받은 내 짝꿍코드</span>
-              <span id="clientStatusMyBuddy" class="font-mono font-black text-xs text-purple-800 block truncate">-</span>
-            </div>
-            <button type="button" id="clientStatusBuddyCopyBtn" onclick="copyClientBuddyCode()" class="shrink-0 w-7 h-7 rounded-md bg-purple-600 hover:bg-purple-700 text-white flex items-center justify-center transition" title="짝꿍코드 복사">
-              <i class="fa-regular fa-copy text-[11px]"></i>
+            <button type="button" id="clientStatusBuddyCopyBtn" onclick="copyClientBuddyCode()" class="shrink-0 px-2 py-1 rounded-md bg-purple-600 hover:bg-purple-700 text-white text-[10px] font-extrabold flex items-center gap-1 transition" title="짝꿍코드 복사">
+              <i class="fa-regular fa-copy text-[10px]"></i> 복사
             </button>
           </div>
+          <div class="flex items-center justify-between gap-1.5 p-2 rounded-lg bg-white border border-purple-100">
+            <div class="min-w-0">
+              <span class="text-[9.5px] font-bold text-slate-500 block">사용한 코드</span>
+              <span id="clientStatusUsedBuddy" class="font-mono font-black text-xs text-slate-700 block truncate mt-0.5">-</span>
+            </div>
+          </div>
         </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div class="p-2 rounded-lg bg-white border border-purple-100">
+            <span class="text-[9.5px] font-bold text-slate-500 block">현재까지 추천받은 인원</span>
+            <span id="clientStatusRefCount" class="text-[15px] font-black text-purple-900 block mt-0.5 leading-tight">집계 확인 중</span>
+            <span id="clientStatusRefSub" class="text-[9.5px] text-slate-500 block mt-0.5 leading-tight">-</span>
+          </div>
+          <div class="p-2 rounded-lg bg-white border border-purple-100">
+            <span class="text-[9.5px] font-bold text-slate-500 block">짝꿍 할인받은 금액</span>
+            <span id="clientStatusDiscountAmount" class="text-[15px] font-black text-rose-700 block mt-0.5 leading-tight">-</span>
+            <span id="clientStatusDiscountSub" class="text-[9.5px] text-slate-500 block mt-0.5 leading-tight">-</span>
+          </div>
+        </div>
+
+        <p class="text-[9.5px] text-purple-900/85 mt-2 leading-relaxed">
+          * 예식일로부터 1년 동안 친구분께 공유해 1인당 1만 원 추가 할인을 받으실 수 있어요. (타 고객님 정보 없이 내 추천 인원수와 할인 금액만 집계됩니다.)
+        </p>
+      </div>
+    </div>
+
+    <!-- 고객 모드 전용: 베스트 본식후기 이벤트 카드 (PDF 캡처·인쇄 지면에서는 제외) -->
+    <div id="clientReviewEventCard" class="hidden mb-4 rounded-2xl overflow-hidden border border-[#e6c69c] shadow-sm" style="background: linear-gradient(180deg, #fffbeb 0%, #fef9f3 100%);">
+      <div class="flex items-center gap-3 p-3.5 border-b border-dashed border-[#e6c69c]">
+        <img src="assets/review-event-banner.jpg" alt="베스트 본식후기 이벤트" class="w-[78px] h-[98px] rounded-[10px] object-cover border border-[#e6c69c] shrink-0" loading="lazy">
+        <div class="min-w-0">
+          <span class="inline-block bg-[#92400e] text-white text-[9.5px] font-extrabold px-2 py-0.5 rounded-full mb-1">진행 중인 이벤트</span>
+          <div class="text-[14.5px] font-black text-[#451a03] leading-snug">베스트 본식후기 이벤트</div>
+          <div class="text-xs font-extrabold text-[#b45309] mt-1">분기별 1명 · 신세계 상품권 10만 원!</div>
+        </div>
+      </div>
+
+      <div class="p-3.5 pt-3">
+        <div class="grid grid-cols-4 gap-1.5 mb-2.5">
+          <div class="bg-white border border-[#edd9bf] rounded-lg py-1.5 px-0.5 text-center text-[10px] font-extrabold text-[#78350f] leading-tight">12~3월<span class="block text-[9px] font-semibold text-[#a16207] mt-0.5">1명 선정</span></div>
+          <div class="bg-white border border-[#edd9bf] rounded-lg py-1.5 px-0.5 text-center text-[10px] font-extrabold text-[#78350f] leading-tight">4~6월<span class="block text-[9px] font-semibold text-[#a16207] mt-0.5">1명 선정</span></div>
+          <div class="bg-white border border-[#edd9bf] rounded-lg py-1.5 px-0.5 text-center text-[10px] font-extrabold text-[#78350f] leading-tight">7~9월<span class="block text-[9px] font-semibold text-[#a16207] mt-0.5">1명 선정</span></div>
+          <div class="bg-white border border-[#edd9bf] rounded-lg py-1.5 px-0.5 text-center text-[10px] font-extrabold text-[#78350f] leading-tight">10~12월<span class="block text-[9px] font-semibold text-[#a16207] mt-0.5">1명 선정</span></div>
+        </div>
+
+        <div class="bg-white border border-[#edd9bf] rounded-[10px] p-2.5 text-[10.5px] text-[#44403c] leading-relaxed mb-2.5">
+          <b class="text-[#78350f]">작성 가능 곳</b> · 인스타그램 게시물/릴스, 네이버 블로그/클립, 웨딩카페(다이렉트 제외), 유튜브 숏츠, 결혼준비·웨딩홀 단톡방, 스레드, 틱톡 등 모든 플랫폼<br>
+          <b class="text-[#78350f]">참여 방법</b> · 작성 월 기준으로 후기를 올린 뒤, 아래 카카오채널로 후기 링크나 캡처를 보내주시면 응모 완료!
+        </div>
+
+        <a href="https://pf.kakao.com/_FKvFX" target="_blank" rel="noopener noreferrer" class="block w-full text-center bg-[#fee500] hover:bg-[#f5dc00] text-[#191919] text-[12.5px] font-black py-2.5 px-3 rounded-[11px] border border-[#e5cf00] no-underline transition">💬 메리담 카카오채널로 후기 응모하기</a>
       </div>
     </div>
 
@@ -2511,7 +2561,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { initializeFirestore, doc, setDoc, getDoc, getDocFromServer, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+    import { initializeFirestore, doc, setDoc, getDoc, getDocFromServer, collection, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
     import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
     const firebaseConfig = {
@@ -2900,6 +2950,57 @@
         setDoc(getLegacyDocRef(id), tombstone).catch(() => {});
       } catch (e) {}
     };
+
+    // 고객 완료 화면 전용: 내 짝꿍코드로 추천받은 인원수만 집계해 숫자만 반환한다.
+    // (다른 고객의 이름·연락처·상세 내용은 이 함수 밖으로 내보내거나 어디에도 저장하지 않는다.)
+    window.queryBuddyReferralCounts = async function(params) {
+      const myCode = String((params && params.myCode) || '').trim().toUpperCase();
+      const contractId = String((params && params.contractId) || '');
+      const expiryStr = String((params && params.expiryStr) || '');
+      if (!db || !myCode) return { ok: false };
+      await authReadyPromise;
+
+      const runQuery = async (colRef) => {
+        // usedBuddyCode는 저장 시 대문자로 정규화되므로 내 짝꿍코드와 같은 문서만 조회
+        const snap = await getDocs(query(colRef, where('usedBuddyCode', '==', myCode)));
+        const rows = [];
+        snap.forEach(d => rows.push({ id: d.id, data: d.data() }));
+        return rows;
+      };
+
+      let standardRows = [];
+      let legacyRows = [];
+      let anyOk = false;
+      try { standardRows = await runQuery(getStandardColRef()); anyOk = true; }
+      catch (e) { console.warn('Buddy referral query notice (standard):', e && e.code ? e.code : 'unavailable'); }
+      try { legacyRows = await runQuery(getLegacyColRef()); anyOk = true; }
+      catch (e) { console.warn('Buddy referral query notice (legacy):', e && e.code ? e.code : 'unavailable'); }
+      if (!anyOk) return { ok: false };
+
+      // 메모리에서 '조건에 맞는지 · 서명 여부'만 세고 이름·연락처 등은 저장·반환하지 않는다.
+      const seen = new Set();
+      let signedCount = 0;
+      let pendingCount = 0;
+      const countRow = (row) => {
+        const data = row.data;
+        if (!data || seen.has(row.id)) return;
+        seen.add(row.id);
+        if (contractId && row.id === contractId) return;          // 본인 계약 제외
+        if (data._deleted === true || data._deleted === 'true') return;
+        if (String(data.usedBuddyCode || '').trim().toUpperCase() !== myCode) return;
+        if (String(data.buddyCode || '').trim().toUpperCase() === myCode) return; // 셀프 추천 제외
+        // 예식일로부터 1년 유효기간 (관리자 짝꿍 정산 기준과 동일: 추천 계약 생성일 <= 만료일)
+        if (expiryStr && data.createdAt) {
+          const refDateStr = String(data.createdAt).slice(0, 10);
+          if (refDateStr > expiryStr) return;
+        }
+        if (data.clientSigned === true || data.clientSigned === 'true') signedCount++;
+        else pendingCount++;
+      };
+      standardRows.forEach(countRow);
+      legacyRows.forEach(countRow);
+      return { ok: true, signedCount: signedCount, pendingCount: pendingCount };
+    };
   </script>
 
   <script>
@@ -3042,6 +3143,7 @@
       document.getElementById('clientExpiredLockBox')?.classList.add('hidden');
       document.getElementById('clientDeletedLockBox')?.classList.remove('hidden');
       document.getElementById('clientStatusSummaryCard')?.classList.add('hidden');
+      document.getElementById('clientReviewEventCard')?.classList.add('hidden');
     };
 
     function isContractExpired(c) {
@@ -5722,6 +5824,116 @@
       return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
     }
 
+    // ── 고객 완료 화면: 짝꿍 추천 인원·할인 금액 집계 (숫자 카운트만 보관, 타 고객 정보는 저장·표시하지 않음) ──
+    let clientReferralStatsCache = { key: '', signedCount: 0, pendingCount: 0 };
+    let clientReferralStatsLoadingKey = '';
+    let clientReferralStatsFailedKey = '';
+    let clientReferralStatsFailedAt = 0;
+
+    function getClientReferralStatsKey(contract, myCode) {
+      return `${contract?.id || ''}|${myCode || ''}|${contract?.weddingDate || ''}`;
+    }
+
+    function formatManwonShort(amount) {
+      const n = Math.max(0, parseMoney(amount));
+      if (n === 0) return '0원';
+      if (n % 10000 === 0) return `${(n / 10000).toLocaleString('ko-KR')}만`;
+      return `${n.toLocaleString('ko-KR')}원`;
+    }
+
+    function getClientReferralCreditedCount(signedCount, pendingCount) {
+      // 관리자 짝꿍 정산 기준(buddyPolicy.signedOnly)과 동일: 기본은 서명(체결) 완료 건만 할인 반영
+      return buddyPolicy.signedOnly ? signedCount : (signedCount + pendingCount);
+    }
+
+    function renderClientBuddyStats(myCode, usedCode, statsKey) {
+      const refCountEl = document.getElementById('clientStatusRefCount');
+      const refSubEl = document.getElementById('clientStatusRefSub');
+      const discEl = document.getElementById('clientStatusDiscountAmount');
+      const discSubEl = document.getElementById('clientStatusDiscountSub');
+      if (!refCountEl && !discEl) return;
+
+      // 사용한 코드 할인: 셀프 추천(내 코드를 내가 사용)은 제외
+      const useDiscount = (usedCode && usedCode !== myCode) ? buddyPolicy.useDiscount : 0;
+
+      if (!myCode) {
+        if (refCountEl) refCountEl.textContent = '-';
+        if (refSubEl) refSubEl.textContent = '짝꿍코드 미발급';
+        if (discEl) discEl.textContent = `${useDiscount.toLocaleString('ko-KR')}원`;
+        if (discSubEl) discSubEl.textContent = `사용 ${formatManwonShort(useDiscount)} + 추천 0원`;
+        return;
+      }
+
+      let stats = (clientReferralStatsCache.key === statsKey) ? clientReferralStatsCache : null;
+      if (!stats) {
+        const failedRecently = clientReferralStatsFailedKey === statsKey && (Date.now() - clientReferralStatsFailedAt < 60000);
+        if (refCountEl) refCountEl.textContent = failedRecently ? '-' : '집계 확인 중';
+        if (refSubEl) refSubEl.textContent = failedRecently ? '집계를 불러오지 못했어요' : '잠시만 기다려 주세요';
+        if (discEl) discEl.textContent = `${useDiscount.toLocaleString('ko-KR')}원`;
+        if (discSubEl) discSubEl.textContent = `사용 ${formatManwonShort(useDiscount)} + 추천 ${failedRecently ? '0원' : '집계 중'}`;
+        return;
+      }
+
+      const signedCount = Math.max(0, parseInt(stats.signedCount, 10) || 0);
+      const pendingCount = Math.max(0, parseInt(stats.pendingCount, 10) || 0);
+      const creditedCount = getClientReferralCreditedCount(signedCount, pendingCount);
+      const refDiscount = creditedCount * buddyPolicy.refDiscount;
+      const totalDiscount = useDiscount + refDiscount;
+
+      if (refCountEl) refCountEl.textContent = `${creditedCount.toLocaleString('ko-KR')}명`;
+      if (refSubEl) refSubEl.textContent = `체결 완료 ${signedCount.toLocaleString('ko-KR')}명` + (pendingCount > 0 ? ` · 대기 ${pendingCount.toLocaleString('ko-KR')}명` : '');
+      if (discEl) discEl.textContent = `${totalDiscount.toLocaleString('ko-KR')}원`;
+      if (discSubEl) discSubEl.textContent = `사용 ${formatManwonShort(useDiscount)} + 추천 ${formatManwonShort(refDiscount)} (1인당 ${formatManwonShort(buddyPolicy.refDiscount)})`;
+    }
+
+    function ensureClientReferralStats(contract, myCode, expInfo, statsKey) {
+      if (typeof window.queryBuddyReferralCounts !== 'function' || !myCode || !statsKey) return;
+      if (clientReferralStatsCache.key === statsKey) return;
+      if (clientReferralStatsLoadingKey === statsKey) return;
+      if (clientReferralStatsFailedKey === statsKey && (Date.now() - clientReferralStatsFailedAt) < 60000) return;
+
+      clientReferralStatsLoadingKey = statsKey;
+      const contractId = String(contract.id || '');
+
+      (async () => {
+        let result = { ok: false };
+        try {
+          result = await window.queryBuddyReferralCounts({ myCode: myCode, contractId: contractId, expiryStr: expInfo.expiryStr || '' });
+        } catch (e) {
+          console.warn('Buddy referral stats notice:', e && e.code ? e.code : 'unavailable');
+        }
+        clientReferralStatsLoadingKey = '';
+
+        // 조회 중 다른 계약서로 바뀌었으면 반영하지 않는다.
+        if (!window.currentContract || String(window.currentContract.id || '') !== contractId) return;
+
+        if (result && result.ok) {
+          clientReferralStatsCache = {
+            key: statsKey,
+            signedCount: Math.max(0, parseInt(result.signedCount, 10) || 0),
+            pendingCount: Math.max(0, parseInt(result.pendingCount, 10) || 0)
+          };
+        } else {
+          // 폴백 1) 계약서에 저장된 기존 집계값(contract.buddyStats)이 있으면 숫자만 사용
+          const fb = contract.buddyStats;
+          if (fb && typeof fb === 'object') {
+            clientReferralStatsCache = {
+              key: statsKey,
+              signedCount: Math.max(0, parseInt(fb.signedCount ?? fb.signed ?? 0, 10) || 0),
+              pendingCount: Math.max(0, parseInt(fb.pendingCount ?? fb.pending ?? 0, 10) || 0)
+            };
+          } else {
+            // 폴백 2) 깨지지 않게 '-' 안내로 안전 처리 (잠시 후 재시도 가능)
+            clientReferralStatsFailedKey = statsKey;
+            clientReferralStatsFailedAt = Date.now();
+          }
+        }
+        if (window.appMode === 'client' && window.currentContract && String(window.currentContract.id || '') === contractId) {
+          renderClientStatusSummary(window.currentContract);
+        }
+      })();
+    }
+
     // 고객 완료 화면: 현재 계약 진행 상황 카드 (D-Day · 계약금 · 잔금 · 짝꿍코드)
     function renderClientStatusSummary(c) {
       const card = document.getElementById('clientStatusSummaryCard');
@@ -5730,12 +5942,16 @@
       const contract = (c === undefined || c === null) ? (window.currentContract || {}) : c;
       const state = getClientGateState(contract);
       const inCompletedView = document.body.classList.contains('completed-contract-view');
+      const reviewCard = document.getElementById('clientReviewEventCard');
 
       if (!state.isClient || !state.signed || !inCompletedView) {
         card.classList.add('hidden');
+        reviewCard?.classList.add('hidden');
         return;
       }
       card.classList.remove('hidden');
+      // 베스트 본식후기 이벤트는 서명이 끝난 모든 고객에게 노출(계약금 완납 여부와 무관)
+      reviewCard?.classList.remove('hidden');
 
       const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = (text === undefined || text === null) ? '' : text; };
 
@@ -5809,7 +6025,7 @@
         }
       }
 
-      // 4) 짝꿍코드 — 서명 완료 + 계약금 완납일 때만 노출 (사용한 코드 / 부여받은 코드)
+      // 4) 짝꿍코드 · 추천 혜택 — 서명 완료 + 계약금 완납일 때만 노출
       const buddyBox = document.getElementById('clientStatusBuddyBox');
       const usedCode = String(contract.usedBuddyCode || '').trim().toUpperCase();
       const myCode = String(contract.buddyCode || '').trim().toUpperCase();
@@ -5818,6 +6034,22 @@
       setText('clientStatusMyBuddy', myCode || '미발급');
       const buddyCopyBtn = document.getElementById('clientStatusBuddyCopyBtn');
       if (buddyCopyBtn) buddyCopyBtn.classList.toggle('hidden', !myCode);
+
+      // 4-1) 짝꿍코드 유효기간 배지 (예식일로부터 1년)
+      const expInfo = getOneYearExpiryInfo(contract.weddingDate);
+      const expEl = document.getElementById('clientStatusBuddyExp');
+      if (expEl) {
+        expEl.textContent = (expInfo.label || '-').replace(/(\d{4})-(\d{2})-(\d{2})/, '$1.$2.$3');
+        expEl.className = 'text-[9.5px] font-bold px-1.5 py-0.5 rounded-full whitespace-nowrap border '
+          + (expInfo.expired ? 'bg-slate-100 text-slate-500 border-slate-300' : 'text-purple-700 bg-white border-purple-200');
+      }
+
+      // 4-2) 현재까지 추천받은 인원 · 짝꿍 할인받은 금액 (숫자만 집계)
+      const statsKey = getClientReferralStatsKey(contract, myCode);
+      renderClientBuddyStats(myCode, usedCode, statsKey);
+      if (state.depositPaid && myCode) {
+        ensureClientReferralStats(contract, myCode, expInfo, statsKey);
+      }
     }
     window.renderClientStatusSummary = renderClientStatusSummary;
 
@@ -6101,6 +6333,7 @@
       const banner = probe.querySelector('#completedViewBanner');
       if (banner) banner.remove();
       probe.querySelector('#clientStatusSummaryCard')?.remove();
+      probe.querySelector('#clientReviewEventCard')?.remove();
       document.body.appendChild(probe);
       try {
         return fitDocPages(probe);
@@ -6138,6 +6371,7 @@
       const bannerInClone = clone.querySelector('#completedViewBanner');
       if (bannerInClone) bannerInClone.remove();
       clone.querySelector('#clientStatusSummaryCard')?.remove();
+      clone.querySelector('#clientReviewEventCard')?.remove();
 
       document.body.appendChild(clone);
 
