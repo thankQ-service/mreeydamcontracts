@@ -1096,10 +1096,15 @@
             </div>
             <h1 class="text-lg sm:text-2xl font-black text-slate-900 mt-1">메리담 축의대 대행 서비스 간편계약서</h1>
           </div>
-          <div class="sm:text-right">
+          <div class="sm:text-right flex flex-col items-end gap-1.5">
             <span id="contractStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200">
               <i class="fa-solid fa-clock"></i> 서명 대기중
             </span>
+            <!-- 관리자 전용: 의뢰인 확인·서명만 초기화하고 재서명을 요청한다 (서명 완료·재서명 대기 건에서만 노출) -->
+            <button type="button" id="btnAdminResignTop" onclick="openResignConfirm()" class="admin-only hidden flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-[11px] font-extrabold shadow-xs transition">
+              <i class="fa-solid fa-rotate-right text-[10px]"></i>
+              <span>재작성하기</span>
+            </button>
           </div>
         </div>
 
@@ -1125,6 +1130,17 @@
               메리담에서 사전에 입력해 드린 계약 내용을 꼼꼼히 확인하시고, <b>[빨간색 박스 테두리]</b> 항목들을 점검 및 선택하신 후 맨 하단 서명란에 전자서명을 완료해 주시면 공식 체결됩니다.
             </p>
           </div>
+        </div>
+      </div>
+
+      <!-- 재작성 요청 시 고객 화면에만 보이는 재확인·재서명 안내 배너 -->
+      <div id="resignNoticeBanner" class="hidden mt-3.5 p-3 sm:p-3.5 bg-amber-50 border-2 border-amber-400 rounded-xl text-amber-950 text-xs flex items-start gap-2.5 shadow-xs">
+        <i class="fa-solid fa-rotate-right text-amber-600 text-base mt-0.5 shrink-0"></i>
+        <div>
+          <span class="font-extrabold text-[12px] sm:text-[13px] block text-amber-800">계약 내용이 변경되어 다시 확인·서명이 필요합니다</span>
+          <p class="mt-0.5 text-slate-700 leading-normal">
+            변경된 계약 내용을 다시 확인하신 뒤, 필수 항목을 체크하고 맨 하단에서 <b>재서명</b>해 주세요. 이전 서명은 초기화되었습니다.
+          </p>
         </div>
       </div>
 
@@ -1895,6 +1911,10 @@
             <i class="fa-solid fa-floppy-disk"></i>
             <span>계약서 클라우드 저장 및 목록 복귀</span>
           </button>
+          <button type="button" id="btnAdminResignBottom" onclick="openResignConfirm()" class="admin-only hidden w-full sm:w-auto px-5 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-extrabold transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>재작성하기 (고객 재서명 요청)</span>
+          </button>
           <button id="btnClientFinalSubmit" onclick="triggerClientFinalSubmit()" class="w-full sm:w-auto px-8 py-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-sm font-black shadow-lg shadow-red-500/25 transition flex items-center justify-center gap-2">
             <i class="fa-solid fa-file-signature"></i>
             <span>메리담 계약 체결 완료하기</span>
@@ -2352,6 +2372,30 @@
         <button onclick="confirmExecuteDelete()" class="w-1/2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-500/20">
           영구 삭제 승인
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자 전용: 재작성하기(의뢰인 재확인·재서명 요청) 확인 모달 -->
+  <div id="resignConfirmModal" class="hidden admin-only fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 border border-rose-100 animate-in fade-in zoom-in-95 duration-150">
+      <div class="text-center">
+        <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto text-xl mb-3">
+          <i class="fa-solid fa-rotate-right"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-900">계약서 재작성하기</h3>
+        <p id="resignTargetInfo" class="text-xs text-slate-600 mt-1.5 leading-relaxed"></p>
+      </div>
+      <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-700 leading-relaxed space-y-1.5">
+        <p class="font-extrabold text-emerald-700 flex items-center gap-1.5"><i class="fa-solid fa-check"></i> 그대로 유지되는 정보</p>
+        <p>예약자·연락처·신랑·신부·예식일시·도착/종료시간·예식장·주소·서비스 유형/측/컨셉·요금·계약금·입금 여부·인계자·특약·짝꿍코드 등 모든 기본 계약 정보</p>
+        <p class="font-extrabold text-rose-700 flex items-center gap-1.5 pt-1"><i class="fa-solid fa-rotate-left"></i> 초기화되는 항목</p>
+        <p>의뢰인의 확인·동의 체크 항목과 전자서명 (이전 서명은 지워집니다)</p>
+      </div>
+      <p class="text-[11px] text-slate-500 leading-relaxed text-center">재작성 후 고객이 계약 링크로 들어오면 변경된 내용을 다시 확인하고 체크한 뒤 재서명할 수 있습니다.</p>
+      <div class="flex items-center gap-2 pt-1">
+        <button type="button" onclick="closeResignConfirm()" class="w-1/2 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">취소</button>
+        <button type="button" onclick="confirmExecuteResign()" class="w-1/2 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-500/20">재작성하기</button>
       </div>
     </div>
   </div>
@@ -3277,6 +3321,12 @@
         if (authFormBox) authFormBox.classList.remove('hidden');
         if (expiredLockBox) expiredLockBox.classList.add('hidden');
         displayEl.className = "text-xl font-black font-mono text-rose-600 tracking-wider";
+        if (timerDesc) {
+          const isResignPending = !!(window.currentContract && (window.currentContract.resignRequested === true || window.currentContract.resignRequested === "true"));
+          timerDesc.innerHTML = isResignPending
+            ? "변경된 계약 내용을 다시 확인하신 뒤, 항목을 체크하고 <b>재서명</b>을 완료해 주세요.<br>재서명 유효시간 안에 완료해 주세요."
+            : "해당 전자계약서는 <b>24시간 안에 체결 유효</b>합니다.<br>유효시간 내 본인 확인 및 서명을 완료해 주세요.";
+        }
 
         const hrs = String(Math.floor(diffSec / 3600)).padStart(2, '0');
         const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
@@ -3989,6 +4039,7 @@
 
       filtered.forEach(c => {
         const isSigned = (c.clientSigned === true || c.clientSigned === "true");
+        const isResignPending = !isSigned && (c.resignRequested === true || c.resignRequested === "true");
         const isExpired = !isSigned && isContractExpired(c);
         const isDepositPaid = (c.depositPaid === true || c.depositPaid === "true");
         const isBalancePaid = (c.balancePaid === true || c.balancePaid === "true");
@@ -4038,7 +4089,9 @@
           <td class="p-3 text-center whitespace-nowrap">
             ${isSigned
               ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800">체결완료</span>'
-              : isExpired
+              : isResignPending
+                ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-100 text-rose-800">재서명 대기</span>'
+                : isExpired
                 ? '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">기한만료(연장가능)</span>'
                 : '<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">서명대기</span>'}
           </td>
@@ -4046,6 +4099,7 @@
             <div class="flex items-center justify-center gap-1.5">
               <button onclick="openContractDetail('${c.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">열기</button>
               <button onclick="copyLinkForContract('${c.id}')" class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">${isExpired ? '24h연장/링크' : '링크'}</button>
+              ${(window.appMode === 'admin' && isAdminAuthenticated && (isSigned || isResignPending)) ? `<button onclick="openResignConfirm('${c.id}')" class="admin-only px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">재작성</button>` : ''}
               <button onclick="openDeleteModal('${c.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
             </div>
           </td>
@@ -4622,6 +4676,18 @@
         setVal('buddyCodeInput', c.buddyCode || '');
         setVal('usedBuddyCodeInput', c.usedBuddyCode || '');
         renderContractBuddyPanel();
+      }
+
+      // 재작성 요청으로 다시 미서명 상태가 된 고객이 완료 화면에 머물러 있으면 확인·서명(편집) 화면으로 되돌린다.
+      if (window.appMode === 'client' && !(c.clientSigned === true || c.clientSigned === "true")) {
+        if (document.body.classList.contains('completed-contract-view')) {
+          document.body.classList.remove('completed-contract-view');
+          document.getElementById('completedViewBanner')?.classList.add('hidden');
+          document.getElementById('dashboardSection')?.classList.add('hidden');
+          document.getElementById('buddySection')?.classList.add('hidden');
+          document.getElementById('contractFormSection')?.classList.remove('hidden');
+          currentMainView = 'form';
+        }
       }
 
       window.syncClientIdentityToSignatureCard(c);
@@ -5684,10 +5750,11 @@
         clientImg.src = '';
         clientImg.classList.add('hidden');
         clientPrompt.classList.remove('hidden');
-        clientBadge.textContent = '서명 대기중';
-        clientBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
-        statusBadge.innerHTML = '<i class="fa-solid fa-clock"></i> 서명 대기중';
-        statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-700 border border-amber-200';
+        const isResignPending = mdIsTrue(c.resignRequested);
+        clientBadge.textContent = isResignPending ? '재서명 대기중' : '서명 대기중';
+        clientBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full ' + (isResignPending ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800');
+        statusBadge.innerHTML = isResignPending ? '<i class="fa-solid fa-rotate-right"></i> 재서명 대기중' : '<i class="fa-solid fa-clock"></i> 서명 대기중';
+        statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black border ' + (isResignPending ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-amber-50 text-amber-700 border-amber-200');
         clientDateText.textContent = '-';
       }
 
@@ -5703,6 +5770,19 @@
       adminBadge.textContent = '사업자 날인 완료';
       adminBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
       adminDateText.textContent = c.adminSignDate ? `메리담 날인 완료: ${c.adminSignDate}` : '메리담 공식 사업자 인감 자동 날인 완료';
+
+      // ── 재작성하기(관리자 전용) 노출 및 고객 재서명 안내 배너 ──
+      // 서명 완료된 계약이거나 재서명을 요청한 계약일 때만, 관리자 인증 상태에서만 버튼을 보인다.
+      const canResign = window.appMode === 'admin' && isAdminAuthenticated && (toBool(c.clientSigned) || toBool(c.resignRequested));
+      ['btnAdminResignTop', 'btnAdminResignBottom'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.classList.toggle('hidden', !canResign);
+      });
+      const resignBanner = document.getElementById('resignNoticeBanner');
+      if (resignBanner) {
+        const showResignNotice = window.appMode === 'client' && toBool(c.resignRequested) && !toBool(c.clientSigned);
+        resignBanner.classList.toggle('hidden', !showResignNotice);
+      }
     }
 
     function initCanvas() {
@@ -5815,6 +5895,8 @@
           window.currentContract.clientSignDate = dateStr;
           if (window.appMode === 'admin') {
             window.currentContract.clientSigned = true;
+            window.currentContract.resignRequested = false;
+            window.currentContract.resignRequestedAt = '';
             await window.saveContractToCloud(window.currentContract, true);
             showToast('의뢰인 전자서명이 등록 및 저장되었습니다.', 'success');
           } else {
@@ -5909,6 +5991,9 @@
       closeSubmitConfirmModal();
       if (window.currentContract) {
         window.currentContract.clientSigned = true;
+        // 재서명(재작성 요청) 완료: 요청 플래그를 자동 해제
+        window.currentContract.resignRequested = false;
+        window.currentContract.resignRequestedAt = '';
         if (window.pendingClientSignature) {
           window.currentContract.clientSignDataUrl = window.pendingClientSignature.dataUrl;
           window.currentContract.clientSignDate = window.pendingClientSignature.dateStr;
@@ -6342,6 +6427,98 @@
       closeShareModal();
     };
 
+    // ── 관리자 전용: 재작성하기 (기본 계약 정보 유지 · 의뢰인 확인/동의/서명만 초기화 후 재서명 요청) ──
+    // 유지 대상: 예약자·연락처·생년월일·신랑·신부·예식일시·도착/종료시간·예식장·홀·주소·서비스 유형/측/컨셉·
+    //            축의금 처리 방식·식권 기준/인계자·특약·요금/출장/추가/할인/총액·계약금/잔금/납부 여부·짝꿍코드 등 전체
+    // 초기화 대상: 의뢰인의 확인 체크·선택 동의·전자서명만.
+    const RESIGN_RESET_CHECKBOX_FIELDS = ['chkServiceBasic', 'chkFeeConfirm', 'chkRefundConfirm', 'chkDamage1', 'chkDamage2', 'chkDamage3', 'consentPrivacy'];
+    const RESIGN_RESET_CHOICE_FIELDS = ['consentPhotoTransfer', 'consentMarketing'];
+
+    window.applyContractResignReset = function(contract, nowIso) {
+      if (!contract) return null;
+      const stamp = nowIso || new Date().toISOString();
+      contract.clientSigned = false;
+      contract.clientSignDataUrl = '';
+      contract.clientSignDate = '';
+      RESIGN_RESET_CHECKBOX_FIELDS.forEach(k => { contract[k] = false; });
+      RESIGN_RESET_CHOICE_FIELDS.forEach(k => { contract[k] = ''; });
+      contract.resignRequested = true;
+      contract.resignRequestedAt = stamp;
+      contract.linkSentAt = stamp; // 고객이 링크를 열었을 때 24시간 유효기간을 새로 시작
+      return contract;
+    };
+
+    let pendingResignTargetId = null;
+
+    window.openResignConfirm = function(id) {
+      // 관리자 인증 상태에서만 동작한다 (고객 모드·미인증 상태에서는 무시).
+      if (window.appMode !== 'admin' || !isAdminAuthenticated) return;
+      const targetId = id || (window.currentContract && window.currentContract.id) || '';
+      const c = (targetId && window.contractPool[targetId])
+        || (window.currentContract && window.currentContract.id === targetId ? window.currentContract : null)
+        || (!id ? window.currentContract : null);
+      if (!c) {
+        showToast('계약서를 먼저 선택해 주세요.', 'warning');
+        return;
+      }
+      if (!mdIsTrue(c.clientSigned) && !mdIsTrue(c.resignRequested)) {
+        showToast('아직 의뢰인 서명이 완료되지 않은 계약서입니다.', 'warning');
+        return;
+      }
+      pendingResignTargetId = c.id;
+      const infoEl = document.getElementById('resignTargetInfo');
+      if (infoEl) {
+        infoEl.innerHTML = `<b>${escapeHtml(c.clientName || '의뢰인')}</b> 님의 계약서 <span class="font-mono font-bold text-slate-800">${escapeHtml(c.id)}</span><br>${escapeHtml(c.weddingDate || '일자 미정')} ${escapeHtml(c.weddingTime || '')} · ${escapeHtml(c.serviceType || '서비스 유형 미정')}`;
+      }
+      document.getElementById('resignConfirmModal')?.classList.remove('hidden');
+    };
+
+    window.closeResignConfirm = function() {
+      pendingResignTargetId = null;
+      document.getElementById('resignConfirmModal')?.classList.add('hidden');
+    };
+
+    window.confirmExecuteResign = async function() {
+      if (window.appMode !== 'admin' || !isAdminAuthenticated) return;
+      const id = pendingResignTargetId;
+      if (!id) return;
+      // 현재 작성 중인 계약서라면 화면에서 막 편집한 최신 값이 들어 있는 currentContract를 우선 사용한다.
+      const source = (window.currentContract && window.currentContract.id === id ? window.currentContract : null) || window.contractPool[id];
+      if (!source) {
+        showToast('계약서를 불러오지 못했습니다.', 'warning');
+        return;
+      }
+
+      // 원본 객체를 복제해 기본 정보는 그대로 두고 의뢰인 확인·서명 관련 필드만 초기화한다.
+      const target = Object.assign({}, source);
+      window.applyContractResignReset(target);
+      window.pendingClientSignature = null;
+      window.contractPool[id] = target;
+
+      // 현재 작성 중인 계약서라면 화면(체크박스·서명란)도 즉시 초기화 상태로 맞춘다.
+      if (window.currentContract && window.currentContract.id === id) {
+        window.currentContract = target;
+        window.loadContractIntoDOM(target);
+      }
+
+      closeResignConfirm();
+      const savedOk = await window.saveContractToCloud(target, true);
+      renderDashboardTable();
+
+      if (savedOk === false) {
+        showToast('화면은 초기화되었지만 클라우드 저장에 실패했습니다. 네트워크 확인 후 다시 시도해 주세요.', 'warning');
+      } else {
+        showToast('재작성 요청 완료: 기본 정보는 유지되고 확인·서명만 초기화되었습니다. 고객에게 링크를 보내 재서명을 받아 주세요.', 'success');
+      }
+
+      // 고객에게 보낼 서명 링크 모달을 바로 열어 복사할 수 있게 한다. (linkSentAt은 위에서 새로 갱신됨)
+      const base = window.location.origin + window.location.pathname;
+      const shortUrl = `${base}?id=${encodeURIComponent(target.id)}&view=client`;
+      const urlInput = document.getElementById('shareUrlInput');
+      if (urlInput) urlInput.value = shortUrl;
+      document.getElementById('linkModal')?.classList.remove('hidden');
+    };
+
     function showAdminPassModal() {
       document.getElementById('adminPassModal').classList.remove('hidden');
       setTimeout(() => {
@@ -6405,8 +6582,15 @@
           goToCompletedContractView();
           showToast('이미 전자계약 체결이 완료된 문서입니다. 체결된 계약서 원본을 표시합니다.', 'success');
         } else {
+          // 재작성 요청(재서명) 건은 완료 화면이 아닌 확인·체크·서명 화면으로 바로 안내한다.
+          document.body.classList.remove('completed-contract-view');
+          document.getElementById('completedViewBanner')?.classList.add('hidden');
           switchMainView('form');
-          showToast('본인 인증이 완료되었습니다. 작성된 계약 내용을 확인해 주세요.', 'success');
+          if (mdIsTrue(window.currentContract?.resignRequested)) {
+            showToast('변경된 계약 내용을 다시 확인·체크한 뒤 재서명해 주세요.', 'success');
+          } else {
+            showToast('본인 인증이 완료되었습니다. 작성된 계약 내용을 확인해 주세요.', 'success');
+          }
         }
       } else {
         showToast('생년월일이 일치하지 않습니다. 다시 확인해 주세요.', 'warning');
