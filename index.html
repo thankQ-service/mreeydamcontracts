@@ -3417,6 +3417,15 @@
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
     }
+    function escapeJsAttr(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, '\\u0027')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
 
     function copyTextToClipboard(text) {
       const ta = document.createElement('textarea');
@@ -4053,7 +4062,7 @@
         tr.className = "hover:bg-slate-50 transition";
         tr.innerHTML = `
           <td class="p-3 font-mono font-bold text-slate-900">
-            <div>${c.id}</div>
+            <div>${escapeHtml(c.id)}</div>
             ${c.buddyCode ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-purple-50 border border-purple-200 text-purple-700 text-[10px] font-mono font-extrabold">${escapeHtml(c.buddyCode)}</span>` : ''}
           </td>
           <td class="p-3">
@@ -4061,8 +4070,8 @@
             <span class="text-[11px] text-slate-500 block">${escapeHtml(c.clientPhone || '-')}</span>
           </td>
           <td class="p-3">
-            <span class="font-semibold text-slate-800">${c.weddingDate || '일자 미정'} ${c.weddingTime || ''}</span>
-            <span class="text-[11px] text-slate-500 block truncate max-w-[140px]">${c.weddingHall || '예식장 미입력'}</span>
+            <span class="font-semibold text-slate-800">${escapeHtml(c.weddingDate || '일자 미정')} ${escapeHtml(c.weddingTime || '')}</span>
+            <span class="text-[11px] text-slate-500 block truncate max-w-[140px]">${escapeHtml(c.weddingHall || '예식장 미입력')}</span>
           </td>
           <td class="p-3 text-right whitespace-nowrap">
             <span class="font-black text-brand-700 block">금 ${feeTotal.toLocaleString()}원</span>
@@ -4070,14 +4079,14 @@
           </td>
           <td class="p-3 text-center whitespace-nowrap">
             <div class="flex items-center justify-center gap-1">
-              <button type="button" onclick="togglePaymentStatus('${c.id}', 'depositPaid')" class="px-2 py-1 rounded-md text-[10.5px] font-extrabold border transition cursor-pointer ${
+              <button type="button" onclick="togglePaymentStatus('${escapeJsAttr(c.id)}', 'depositPaid')" class="px-2 py-1 rounded-md text-[10.5px] font-extrabold border transition cursor-pointer ${
                 isDepositPaid
                   ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
                   : 'bg-white text-slate-500 border-slate-300 hover:border-blue-400 hover:text-blue-600'
               }">
                 ${isDepositPaid ? '✓ 계약금 완납' : '계약금 미납'}
               </button>
-              <button type="button" onclick="togglePaymentStatus('${c.id}', 'balancePaid')" class="px-2 py-1 rounded-md text-[10.5px] font-extrabold border transition cursor-pointer ${
+              <button type="button" onclick="togglePaymentStatus('${escapeJsAttr(c.id)}', 'balancePaid')" class="px-2 py-1 rounded-md text-[10.5px] font-extrabold border transition cursor-pointer ${
                 isBalancePaid
                   ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
                   : 'bg-white text-slate-500 border-slate-300 hover:border-emerald-400 hover:text-emerald-600'
@@ -4097,10 +4106,10 @@
           </td>
           <td class="p-3 text-center whitespace-nowrap">
             <div class="flex items-center justify-center gap-1.5">
-              <button onclick="openContractDetail('${c.id}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">열기</button>
-              <button onclick="copyLinkForContract('${c.id}')" class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">${isExpired ? '24h연장/링크' : '링크'}</button>
-              ${(window.appMode === 'admin' && isAdminAuthenticated && (isSigned || isResignPending)) ? `<button onclick="openResignConfirm('${c.id}')" class="admin-only px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">재작성</button>` : ''}
-              <button onclick="openDeleteModal('${c.id}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
+              <button onclick="openContractDetail('${escapeJsAttr(c.id)}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">열기</button>
+              <button onclick="copyLinkForContract('${escapeJsAttr(c.id)}')" class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">${isExpired ? '24h연장/링크' : '링크'}</button>
+              ${(window.appMode === 'admin' && isAdminAuthenticated && (isSigned || isResignPending)) ? `<button onclick="openResignConfirm('${escapeJsAttr(c.id)}')" class="admin-only px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px]">재작성</button>` : ''}
+              <button onclick="openDeleteModal('${escapeJsAttr(c.id)}')" class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[11px]">삭제</button>
             </div>
           </td>
         `;
@@ -4280,16 +4289,16 @@
         <div class="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50 transition">
           <div class="min-w-0 space-y-0.5">
             <div class="flex flex-wrap items-center gap-1.5">
-              <span class="font-mono text-[10.5px] font-bold text-slate-500">${c.id}</span>
-              <span class="font-extrabold text-xs sm:text-sm text-slate-900">${c.clientName || '성명 미입력'}</span>
-              <span class="text-[11px] text-slate-500">${c.clientPhone || '-'}</span>
+              <span class="font-mono text-[10.5px] font-bold text-slate-500">${escapeHtml(c.id)}</span>
+              <span class="font-extrabold text-xs sm:text-sm text-slate-900">${escapeHtml(c.clientName || '성명 미입력')}</span>
+              <span class="text-[11px] text-slate-500">${escapeHtml(c.clientPhone || '-')}</span>
               ${isDepositPaid ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold">계약금 완납</span>' : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">계약금 미납</span>'}
               ${isBalancePaid ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">잔금 완납</span>' : '<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">잔금 미납</span>'}
             </div>
             <div class="text-[11px] text-slate-600 truncate">
-              <i class="fa-regular fa-calendar text-slate-400 mr-1"></i>${c.weddingDate || '일자 미정'} ${c.weddingTime || ''}
+              <i class="fa-regular fa-calendar text-slate-400 mr-1"></i>${escapeHtml(c.weddingDate || '일자 미정')} ${escapeHtml(c.weddingTime || '')}
               <span class="mx-1 text-slate-300">|</span>
-              <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${c.weddingHall || '예식장 미입력'}
+              <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(c.weddingHall || '예식장 미입력')}
             </div>
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100">
@@ -4297,7 +4306,7 @@
               <span class="block text-[10px] font-bold text-slate-500">${amtLabel}</span>
               <span class="font-black text-sm ${amtColorClass}">${displayAmt.toLocaleString()}원</span>
             </div>
-            <button type="button" onclick="openContractDetail('${c.id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-[11px] font-bold transition">
+            <button type="button" onclick="openContractDetail('${escapeJsAttr(c.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-black text-white text-[11px] font-bold transition">
               계약서 열기
             </button>
           </div>
@@ -4420,8 +4429,8 @@
         let badgesHtml = '<div class="mt-1 space-y-1 overflow-hidden">';
         items.slice(0, 3).forEach(item => {
           badgesHtml += `
-            <div onclick="event.stopPropagation(); openContractDetail('${item.id}')" class="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-950 text-[9.5px] sm:text-[10.5px] font-bold truncate transition" title="${item.weddingTime || ''} ${item.clientName || ''} (${item.weddingHall || ''})">
-              <span class="font-extrabold">${item.weddingTime || '미정'}</span> ${item.clientName || '미입력'}
+            <div onclick="event.stopPropagation(); openContractDetail('${escapeJsAttr(item.id)}')" class="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-950 text-[9.5px] sm:text-[10.5px] font-bold truncate transition" title="${escapeHtml(item.weddingTime || '')} ${escapeHtml(item.clientName || '')} (${escapeHtml(item.weddingHall || '')})">
+              <span class="font-extrabold">${escapeHtml(item.weddingTime || '미정')}</span> ${escapeHtml(item.clientName || '미입력')}
             </div>
           `;
         });
@@ -4451,18 +4460,18 @@
             <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/40 flex items-center justify-between gap-2">
               <div class="min-w-0 space-y-0.5">
                 <div class="flex items-center gap-1.5">
-                  <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-black">${item.weddingTime || '시간미정'}</span>
-                  <span class="font-extrabold text-xs text-slate-900 truncate">${item.clientName || '성명미입력'} 고객님</span>
-                  <span class="text-[10px] font-bold text-brand-700">(${item.serviceType || '유형미정'} · ${item.serviceSide || '-'})</span>
+                  <span class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-black">${escapeHtml(item.weddingTime || '시간미정')}</span>
+                  <span class="font-extrabold text-xs text-slate-900 truncate">${escapeHtml(item.clientName || '성명미입력')} 고객님</span>
+                  <span class="text-[10px] font-bold text-brand-700">(${escapeHtml(item.serviceType || '유형미정')} · ${escapeHtml(item.serviceSide || '-')})</span>
                 </div>
                 <div class="text-[11px] text-slate-600 truncate">
-                  <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${item.weddingHall || '예식장 미입력'} | 도착: <b>${item.arriveTime || '-'}</b>
+                  <i class="fa-solid fa-location-dot text-slate-400 mr-1"></i>${escapeHtml(item.weddingHall || '예식장 미입력')} | 도착: <b>${escapeHtml(item.arriveTime || '-')}</b>
                 </div>
                 <div class="text-[10.5px] text-slate-500 truncate">
-                  연락처: ${item.clientPhone || '-'} / 인계자: ${item.receiverName || '-'} (${item.receiverRel || '-'})
+                  연락처: ${escapeHtml(item.clientPhone || '-')} / 인계자: ${escapeHtml(item.receiverName || '-')} (${escapeHtml(item.receiverRel || '-')})
                 </div>
               </div>
-              <button type="button" onclick="openContractDetail('${item.id}')" class="shrink-0 px-3 py-2 rounded-lg bg-slate-900 hover:bg-black text-white text-[11px] font-bold transition">
+              <button type="button" onclick="openContractDetail('${escapeJsAttr(item.id)}')" class="shrink-0 px-3 py-2 rounded-lg bg-slate-900 hover:bg-black text-white text-[11px] font-bold transition">
                 계약서 열기
               </button>
             </div>
@@ -5189,7 +5198,7 @@
 
       const { codeMap } = buildBuddyDirectory();
       if (codeMap[code]) {
-        showToast(`이미 등록된 짝꿍코드입니다. (${code} - ${codeMap[code].name})`, 'warning');
+        showToast(`이미 등록된 짝꿍코드입니다. (${escapeHtml(code)} - ${escapeHtml(codeMap[code].name)})`, 'warning');
         codeEl?.focus();
         return;
       }
@@ -5214,7 +5223,7 @@
 
       renderBuddyManagementView();
       renderContractBuddyPanel();
-      showToast(`기존 짝꿍코드 [${code}] (${name} 님)가 수기 등록되었습니다.`, 'success');
+      showToast(`기존 짝꿍코드 [${escapeHtml(code)}] (${escapeHtml(name)} 님)가 수기 등록되었습니다.`, 'success');
     };
 
     window.bulkGenerateMissingBuddyCodes = async function() {
@@ -5252,7 +5261,7 @@
         c.buddyPayoutStatus = next;
         await window.saveContractToCloud(c, true);
         renderBuddyManagementView();
-        showToast(`${c.clientName || c.id} 추천 정산 상태가 [${labels[next]}]로 변경되었습니다.`, 'success');
+        showToast(`${escapeHtml(c.clientName || c.id)} 추천 정산 상태가 [${labels[next]}]로 변경되었습니다.`, 'success');
       } else {
         const m = window.manualBuddyPool[id];
         if (!m) return;
@@ -5261,7 +5270,7 @@
         m.payoutStatus = next;
         await window.saveManualBuddyToCloud(m);
         renderBuddyManagementView();
-        showToast(`${m.name || m.buddyCode} 추천 정산 상태가 [${labels[next]}]로 변경되었습니다.`, 'success');
+        showToast(`${escapeHtml(m.name || m.buddyCode)} 추천 정산 상태가 [${labels[next]}]로 변경되었습니다.`, 'success');
       }
     };
 
@@ -5320,7 +5329,7 @@
 
       const { codeMap } = buildBuddyDirectory();
       if (codeMap[newCode] && codeMap[newCode].id !== id) {
-        showToast(`이미 다른 고객(${codeMap[newCode].name})에게 사용 중인 코드입니다.`, 'warning');
+        showToast(`이미 다른 고객(${escapeHtml(codeMap[newCode].name)})에게 사용 중인 코드입니다.`, 'warning');
         return;
       }
 
@@ -5495,7 +5504,7 @@
 
         const pMeta = payoutMap[e.payoutStatus] || payoutMap.pending;
         const payoutHtml = e.refDiscount > 0
-          ? `<button type="button" onclick="toggleBuddyPayoutStatus('${e.source}', '${escapeHtml(e.id)}')" class="px-2 py-1 rounded-md border text-[10.5px] font-extrabold transition cursor-pointer ${pMeta.cls}">${pMeta.label}</button>`
+          ? `<button type="button" onclick="toggleBuddyPayoutStatus('${e.source}', '${escapeJsAttr(e.id)}')" class="px-2 py-1 rounded-md border text-[10.5px] font-extrabold transition cursor-pointer ${pMeta.cls}">${pMeta.label}</button>`
           : '<span class="text-[10.5px] text-slate-400">해당없음</span>';
 
         return `
@@ -5515,7 +5524,7 @@
               ${e.buddyCode
                 ? `<div class="flex items-center gap-1.5">
                      <span class="px-2 py-1 rounded-md bg-purple-100 text-purple-900 font-mono font-black text-xs">${escapeHtml(e.buddyCode)}</span>
-                     <button type="button" onclick="copyBuddyGuideMessage('${escapeHtml(e.buddyCode)}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-black text-white text-[10px] font-bold transition" title="안내문 복사">안내문</button>
+                     <button type="button" onclick="copyBuddyGuideMessage('${escapeJsAttr(e.buddyCode)}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-black text-white text-[10px] font-bold transition" title="안내문 복사">안내문</button>
                    </div>`
                 : `<span class="text-slate-400 text-[11px]">미발급</span>`}
             </td>
@@ -5535,9 +5544,9 @@
             </td>
             <td class="p-3 text-center whitespace-nowrap">
               <div class="flex items-center justify-center gap-1">
-                <button type="button" onclick="openBuddyEditModal('${e.source}', '${escapeHtml(e.id)}')" class="px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-[11px]">수정</button>
+                <button type="button" onclick="openBuddyEditModal('${e.source}', '${escapeJsAttr(e.id)}')" class="px-2 py-1 rounded bg-purple-50 hover:bg-purple-100 text-purple-800 font-bold text-[11px]">수정</button>
                 ${e.source === 'contract'
-                  ? `<button type="button" onclick="openContractDetail('${escapeHtml(e.id)}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">계약서</button>`
+                  ? `<button type="button" onclick="openContractDetail('${escapeJsAttr(e.id)}')" class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">계약서</button>`
                   : ''}
               </div>
             </td>
