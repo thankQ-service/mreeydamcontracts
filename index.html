@@ -722,6 +722,165 @@
         </div>
       </div>
 
+      <!-- ============================================================
+           관리자 전용: 예상 세금 · 인건비 · 실수령 순수익 대시보드
+           (고객 화면·인쇄·PDF 절대 비노출: admin-only + hidden, 관리자 인증 후 JS로만 표시)
+           ============================================================ -->
+      <section id="taxDashboardSection" class="hidden admin-only bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-3.5 sm:p-5 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-amber-50/40 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-calculator text-base"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <h2 class="text-[15px] sm:text-lg font-extrabold text-slate-900">💰 예상 세금 · 인건비 · 실수령 순수익</h2>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">관리자 전용</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600">참고용 예상치</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-relaxed">체결(서명 완료)된 계약의 예식일 기준으로 예상 부가가치세·종합소득세와 예식당 평균 인건비를 빼고, 실제로 가져가는 금액을 계산합니다.</p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <label for="taxPeriodSelect" class="text-[11px] font-bold text-slate-600 whitespace-nowrap">기간</label>
+              <select id="taxPeriodSelect" onchange="handleTaxPeriodChange()" class="text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:border-brand-500">
+                <option value="all">전체 체결</option>
+                <option value="2026">2026년</option>
+                <option value="2027">2027년</option>
+                <option value="month">월별 선택</option>
+              </select>
+              <select id="taxMonthSelect" onchange="handleTaxMonthChange()" aria-label="월 선택" class="hidden text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:border-brand-500"></select>
+            </div>
+          </div>
+
+          <!-- 계산 기준값 (관리자 브라우저 localStorage 저장) -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-extrabold text-slate-700">과세 유형</span>
+                <div class="inline-flex p-0.5 rounded-lg bg-slate-200/80" role="group" aria-label="과세 유형 선택">
+                  <button type="button" id="taxTypeGeneralBtn" onclick="setTaxType('general')" aria-pressed="true" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition">일반과세자</button>
+                  <button type="button" id="taxTypeSimpleBtn" onclick="setTaxType('simple')" aria-pressed="false" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition">간이과세자</button>
+                </div>
+              </div>
+              <button type="button" id="taxResetBtn" onclick="resetTaxSettings()" class="shrink-0 text-[10.5px] font-bold text-slate-500 hover:text-slate-800 underline underline-offset-2">기본값으로</button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">예식당 평균 인건비</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxLaborPerEvent" value="140,000" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">기타 경비 (매입·교통·소품 등)</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxOtherExpense" value="0" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">매입세액 공제 (일반과세자)</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxInputVatCredit" value="0" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">종합소득세 기본공제</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxBasicDeduction" value="1,500,000" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+            </div>
+            <p class="text-[10.5px] leading-relaxed text-slate-400">입력한 기준값은 이 브라우저에만 저장됩니다. 매입세액 공제는 일반과세자일 때만 예상 부가세에서 차감되고, 간이과세자는 연 매출 4,800만 원 미만 납부면제 또는 부가가치율 30% 가정으로 계산합니다.</p>
+          </div>
+        </div>
+
+        <div class="p-3.5 sm:p-5 space-y-4">
+          <!-- 핵심 KPI 5칸 -->
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
+            <div class="bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-slate-500 block">총 매출 (예상)</span>
+              <span id="taxStatRevenue" class="text-base sm:text-lg font-black text-slate-900 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatRevenueSub" class="text-[10px] font-semibold text-slate-500 mt-0.5 block">0건 · 체결 완료 기준</span>
+            </div>
+            <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-amber-700 block">진행 인건비</span>
+              <span id="taxStatLabor" class="text-base sm:text-lg font-black text-amber-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatLaborSub" class="text-[10px] font-semibold text-amber-700/80 mt-0.5 block">0건 × 140,000원</span>
+            </div>
+            <div class="bg-rose-50/60 p-3 rounded-xl border border-rose-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-rose-700 block">예상 부가세</span>
+              <span id="taxStatVat" class="text-base sm:text-lg font-black text-rose-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatVatSub" class="text-[10px] font-semibold text-rose-700/80 mt-0.5 block">일반과세 · 공급가액 기준</span>
+            </div>
+            <div class="bg-violet-50/60 p-3 rounded-xl border border-violet-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-violet-700 block">예상 종합소득세</span>
+              <span id="taxStatIncomeTax" class="text-base sm:text-lg font-black text-violet-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatIncomeTaxSub" class="text-[10px] font-semibold text-violet-700/80 mt-0.5 block">지방소득세 포함</span>
+            </div>
+            <div id="taxNetCard" class="col-span-2 md:col-span-2 lg:col-span-1 p-3 rounded-xl border shadow-sm text-white bg-gradient-to-br from-emerald-600 to-emerald-800 border-emerald-700">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-emerald-100 block">진짜 순수익 (예상 실수령)</span>
+              <span id="taxStatNet" class="text-lg sm:text-xl font-black mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatNetSub" class="text-[10px] font-semibold text-emerald-100 mt-0.5 block">순수익률 0.0% · 건당 0원</span>
+            </div>
+          </div>
+
+          <!-- 매출 배분 비율 바 -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+              <span class="text-[11px] sm:text-xs font-extrabold text-slate-700">매출 배분 비율</span>
+              <span class="text-[10px] font-semibold text-slate-400">총 매출 = 인건비 + 부가세 + 종합소득세 + 기타 경비 + 실수령 순수익</span>
+            </div>
+            <div class="flex h-3.5 w-full rounded-full overflow-hidden bg-slate-100" id="taxBar">
+              <div id="taxBarLabor" class="bg-amber-400 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarVat" class="bg-rose-400 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarTax" class="bg-violet-500 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarOther" class="bg-slate-400 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarNet" class="bg-emerald-500 h-full transition-all duration-300" style="width:0%"></div>
+            </div>
+            <div id="taxBarLegend" class="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] text-slate-600"></div>
+          </div>
+
+          <!-- 집계 기준 안내 -->
+          <p id="taxScopeNote" class="text-[10.5px] leading-relaxed text-slate-500"></p>
+
+          <!-- 월별 손익 요약 표 (접힘/펼침) -->
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <button type="button" id="taxMonthlyToggle" onclick="toggleTaxMonthlyTable()" aria-expanded="false" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
+              <span class="text-[11.5px] sm:text-xs font-extrabold text-slate-700"><i class="fa-solid fa-table-list text-slate-400 mr-1"></i>월별 손익 요약 표<span id="taxMonthlyCountBadge" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">0개월</span></span>
+              <i id="taxMonthlyChevron" class="fa-solid fa-chevron-down text-[11px] text-slate-400 transition-transform"></i>
+            </button>
+            <div id="taxMonthlyWrap" class="hidden border-t border-slate-200">
+              <div class="overflow-x-auto">
+                <table class="w-full text-[10px] sm:text-xs text-right tabular-nums">
+                  <thead class="bg-white text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th class="text-left font-bold px-1.5 sm:px-2.5 py-2 whitespace-nowrap">월</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">건수</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">매출</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">인건비</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">세금</th>
+                      <th class="font-bold px-1.5 sm:px-2.5 py-2 whitespace-nowrap">순수익</th>
+                    </tr>
+                  </thead>
+                  <tbody id="taxMonthlyBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+              <p id="taxMonthlyCaption" class="px-3 py-2 bg-slate-50 text-[10px] leading-relaxed text-slate-400 border-t border-slate-100">단위: 원. 월별 예상세금·순수익은 선택 기간 전체의 예상 부가세·종합소득세·기타 경비를 월 매출 비중으로 나눈 참고치입니다(원 단위 반올림으로 합계와 1~2원 다를 수 있음).</p>
+            </div>
+          </div>
+
+          <!-- 솔직한 안내 -->
+          <p class="text-[10.5px] leading-relaxed text-slate-400 border-t border-slate-100 pt-3">※ 참고용 예상치입니다. 근로소득(타 소득) 합산·공동사업 배분·실제 경비 처리·현금영수증/세금계산서 발행 여부에 따라 실제 세액은 달라지니 최종 신고 시 세무사 확인을 권장합니다.</p>
+        </div>
+      </section>
+
       <!-- 관리자 전용 실시간 입금 정산 요약 (계약금 완납 / 잔금 완납 / 총 수금 / 잔여 미수금) -->
       <div class="space-y-2.5">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
@@ -4035,6 +4194,9 @@
       setElText('statTotalUnpaidAmount', totalUnpaidSum.toLocaleString() + '원');
       setElText('statUnpaidBreakdown', `계약금 ${depositUnpaidSum.toLocaleString()}원 · 잔금 ${balanceUnpaidSum.toLocaleString()}원`);
 
+      // 관리자 전용: 예상 세금·인건비·실수령 순수익 대시보드 갱신 (미인증·고객 모드에서는 내부에서 즉시 반환)
+      if (typeof window.renderTaxDashboard === 'function') window.renderTaxDashboard();
+
       renderPaymentDetailPanel();
       renderScheduleCalendar();
       if (currentMainView === 'buddy') {
@@ -6811,6 +6973,567 @@
       } finally {
         clone.remove();
       }
+    };
+
+    // ==================== 관리자 전용: 예상 세금 · 인건비 · 실수령 순수익 대시보드 ====================
+    // · 고객 화면·인쇄·PDF 절대 비노출: 섹션은 admin-only + hidden 이며, 관리자 인증(appMode==='admin' && isAdminAuthenticated)일 때만 렌더링한다.
+    // · 집계 대상: 삭제되지 않은 "체결(서명 완료: clientSigned)" 계약. 금액은 기존 대시보드 '총 계약 금액'과 같은 feeTotal.
+    // · 기간: 예식일(weddingDate)의 연도·월 기준.
+    // · 모든 수치는 참고용 "예상" 값이다.
+    const MD_TAX_SETTINGS_KEY = 'MD_TAX_DASH_SETTINGS_V1';
+    const MD_TAX_DEFAULTS = {
+      taxType: 'general',        // 'general' 일반과세자 | 'simple' 간이과세자
+      laborPerEvent: 140000,     // 예식당 평균 인건비
+      otherExpense: 0,           // 기타 경비(매입/교통/소품 등)
+      inputVatCredit: 0,         // 매입세액 공제(일반과세자)
+      basicDeduction: 1500000,   // 종합소득세 기본공제
+      period: 'all',             // 'all' 전체 체결 | 'YYYY' 연도 | 'month' 월별 선택
+      month: ''                  // 'YYYY-MM' (period === 'month')
+    };
+    const MD_TAX_SIMPLE_VAT_THRESHOLD = 48000000;   // 간이과세 납부면제 기준(연 매출 4,800만 원 미만)
+    const MD_TAX_SIMPLE_VALUE_RATE = 0.30;          // 간이과세 서비스업 부가가치율 가정(30%)
+    // 대한민국 종합소득세 8단계 누진세율 (과세표준 상한, 세율, 누진공제)
+    const MD_TAX_INCOME_BRACKETS = [
+      { upTo: 14000000,   rate: 0.06, deduction: 0 },
+      { upTo: 50000000,   rate: 0.15, deduction: 1260000 },
+      { upTo: 88000000,   rate: 0.24, deduction: 5760000 },
+      { upTo: 150000000,  rate: 0.35, deduction: 15440000 },
+      { upTo: 300000000,  rate: 0.38, deduction: 19940000 },
+      { upTo: 500000000,  rate: 0.40, deduction: 25940000 },
+      { upTo: 1000000000, rate: 0.42, deduction: 35940000 },
+      { upTo: Infinity,   rate: 0.45, deduction: 65940000 }
+    ];
+
+    function mdTaxIsTrue(v) { return v === true || v === 'true'; }
+    function mdTaxMoney(n) {
+      const num = Math.round(Number(n) || 0);
+      return num.toLocaleString('ko-KR') + '원';
+    }
+    function mdTaxPct(part, whole) {
+      const p = Number(part) || 0, w = Number(whole) || 0;
+      if (!(w > 0)) return '0.0%';
+      return (p / w * 100).toFixed(1) + '%';
+    }
+
+    // 예식일 문자열 → 'YYYY-MM' (형식이 없거나 월이 이상하면 '')
+    function mdTaxParseYM(raw) {
+      const m = String(raw == null ? '' : raw).trim().match(/^(\d{4})[-./](\d{1,2})/);
+      if (!m) return '';
+      const mo = parseInt(m[2], 10);
+      if (!(mo >= 1 && mo <= 12)) return '';
+      return m[1] + '-' + String(mo).padStart(2, '0');
+    }
+
+    function mdTaxNormalizeSettings(raw) {
+      const src = (raw && typeof raw === 'object') ? raw : {};
+      const s = Object.assign({}, MD_TAX_DEFAULTS, src);
+      s.taxType = s.taxType === 'simple' ? 'simple' : 'general';
+      s.period = (s.period === 'all' || s.period === 'month' || /^\d{4}$/.test(String(s.period || ''))) ? String(s.period) : 'all';
+      s.month = /^\d{4}-\d{2}$/.test(String(s.month || '')) ? String(s.month) : '';
+      ['laborPerEvent', 'otherExpense', 'inputVatCredit', 'basicDeduction'].forEach(function(k) {
+        s[k] = Math.max(0, Math.round(Number(s[k]) || 0));
+      });
+      return s;
+    }
+
+    let mdTaxSettingsCache = null;
+    function mdTaxGetSettings() {
+      if (!mdTaxSettingsCache) {
+        let loaded = null;
+        try {
+          const raw = localStorage.getItem(MD_TAX_SETTINGS_KEY);
+          if (raw) loaded = JSON.parse(raw);
+        } catch (e) {}
+        mdTaxSettingsCache = mdTaxNormalizeSettings(loaded);
+      }
+      return mdTaxSettingsCache;
+    }
+    function mdTaxSaveSettings() {
+      try { localStorage.setItem(MD_TAX_SETTINGS_KEY, JSON.stringify(mdTaxSettingsCache || MD_TAX_DEFAULTS)); } catch (e) {}
+    }
+
+    // 계약 금액: 기존 대시보드와 같은 feeTotal (구버전/문자열 콤마도 안전하게 파싱)
+    function mdTaxContractAmount(c) {
+      return Math.max(0, Math.round(parseMoney(c && c.feeTotal)));
+    }
+
+    function mdTaxCollectPool(pool) {
+      const all = Object.values(pool || {}).filter(function(c) { return c && !mdTaxIsTrue(c._deleted); });
+      const signed = all.filter(function(c) { return mdTaxIsTrue(c.clientSigned); });
+      const waiting = all.filter(function(c) { return !mdTaxIsTrue(c.clientSigned); });
+      return { all: all, signed: signed, waiting: waiting };
+    }
+
+    function mdTaxMonthKeys(signed) {
+      const seen = {};
+      (signed || []).forEach(function(c) {
+        const ym = mdTaxParseYM(c && c.weddingDate);
+        if (ym) seen[ym] = true;
+      });
+      return Object.keys(seen).sort();
+    }
+
+    // 대한민국 종합소득세(국세) — 과세표준 구간별 세율 적용, 원 단위 반올림
+    function mdTaxIncomeTax(taxable) {
+      const base = Math.max(0, Math.round(Number(taxable) || 0));
+      if (base <= 0) return 0;
+      for (let i = 0; i < MD_TAX_INCOME_BRACKETS.length; i++) {
+        const b = MD_TAX_INCOME_BRACKETS[i];
+        if (base <= b.upTo) return Math.max(0, Math.round(base * b.rate - b.deduction));
+      }
+      return 0;
+    }
+
+    // 순수 계산(부수효과 없음): 건수·매출·기준값 → 예상 세금·인건비·순수익
+    function mdTaxCalc(input) {
+      const inp = input || {};
+      const N = Math.max(0, Math.floor(Number(inp.count) || 0));
+      const R = Math.max(0, Math.round(Number(inp.revenue) || 0));
+      const laborPerEvent = Math.max(0, Math.round(Number(inp.laborPerEvent) || 0));
+      const otherExpense = Math.max(0, Math.round(Number(inp.otherExpense) || 0));
+      const inputVatCredit = Math.max(0, Math.round(Number(inp.inputVatCredit) || 0));
+      const basicDeduction = Math.max(0, Math.round(Number(inp.basicDeduction) || 0));
+      const taxType = inp.taxType === 'simple' ? 'simple' : 'general';
+      const annualizeFactor = Math.max(1, Number(inp.annualizeFactor) || 1);
+
+      const laborTotal = N * laborPerEvent;
+      const annualizedRevenue = Math.round(R * annualizeFactor);
+      let vat = 0;
+      let supplyAmount = 0;
+      let vatExempt = false;
+
+      if (taxType === 'general') {
+        // 일반과세자: 공급가액 = R / 1.1, 부가세 = 공급가액의 10% (매입세액 공제 차감)
+        supplyAmount = Math.round(R / 1.1);
+        vat = Math.max(0, Math.round(R / 1.1 * 0.1) - inputVatCredit);
+      } else {
+        // 간이과세자: 연 환산(또는 해당 기간) 매출 4,800만 원 미만이면 납부면제, 이상이면 부가가치율 30% 가정
+        if (annualizedRevenue < MD_TAX_SIMPLE_VAT_THRESHOLD) {
+          vatExempt = true;
+          vat = 0;
+        } else {
+          vat = Math.round(R * MD_TAX_SIMPLE_VALUE_RATE * 0.1);
+        }
+        supplyAmount = R - vat;
+      }
+
+      const taxableIncome = Math.max(0, supplyAmount - laborTotal - otherExpense - basicDeduction);
+      const nationalTax = mdTaxIncomeTax(taxableIncome);
+      const incomeTax = Math.round(nationalTax * 1.1);   // 지방소득세 10% 포함
+      const net = R - laborTotal - vat - incomeTax - otherExpense;   // 진짜 가져가는 금액(예상)
+
+      return {
+        taxType: taxType,
+        count: N,
+        revenue: R,
+        laborPerEvent: laborPerEvent,
+        laborTotal: laborTotal,
+        vat: vat,
+        vatExempt: vatExempt,
+        annualizeFactor: annualizeFactor,
+        annualizedRevenue: annualizedRevenue,
+        supplyAmount: supplyAmount,
+        otherExpense: otherExpense,
+        inputVatCredit: inputVatCredit,
+        basicDeduction: basicDeduction,
+        taxableIncome: taxableIncome,
+        nationalTax: nationalTax,
+        incomeTax: incomeTax,
+        totalTax: vat + incomeTax,
+        net: net,
+        netRate: R > 0 ? (net / R * 100) : 0,
+        netPerEvent: N > 0 ? Math.round(net / N) : 0
+      };
+    }
+
+    // 대시보드용 전체 집계: 기간 필터 + 월별 요약
+    function mdTaxComputeAll(pool, rawSettings) {
+      const s = mdTaxNormalizeSettings(rawSettings);
+      const collected = mdTaxCollectPool(pool);
+      const signed = collected.signed;
+      const waiting = collected.waiting;
+      const monthKeys = mdTaxMonthKeys(signed);
+
+      const period = s.period;
+      const month = (period === 'month') ? (s.month || monthKeys[monthKeys.length - 1] || '') : '';
+
+      const filtered = signed.filter(function(c) {
+        if (period === 'all') return true;
+        const ym = mdTaxParseYM(c && c.weddingDate);
+        if (!ym) return false;
+        if (period === 'month') return ym === month;
+        return ym.slice(0, 4) === period;
+      });
+
+      let revenue = 0;
+      let undatedCount = 0;
+      const groups = {};
+      filtered.forEach(function(c) {
+        const amt = mdTaxContractAmount(c);
+        revenue += amt;
+        const ym = mdTaxParseYM(c && c.weddingDate);
+        if (!ym) undatedCount++;
+        const key = ym || '__undated__';
+        if (!groups[key]) groups[key] = { key: key, count: 0, revenue: 0 };
+        groups[key].count++;
+        groups[key].revenue += amt;
+      });
+
+      const totals = mdTaxCalc({
+        count: filtered.length,
+        revenue: revenue,
+        taxType: s.taxType,
+        laborPerEvent: s.laborPerEvent,
+        otherExpense: s.otherExpense,
+        inputVatCredit: s.inputVatCredit,
+        basicDeduction: s.basicDeduction,
+        annualizeFactor: period === 'month' ? 12 : 1   // 월별 선택은 연 환산으로 간이과세 면제 기준 판단
+      });
+
+      // 월별 요약: 선택 기간 전체의 예상세금·기타 경비를 월 매출 비중으로 배분한 참고치
+      const monthly = Object.keys(groups).map(function(k) { return groups[k]; })
+        .sort(function(a, b) {
+          if (a.key === '__undated__') return 1;
+          if (b.key === '__undated__') return -1;
+          return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0);
+        })
+        .map(function(g) {
+          const share = totals.revenue > 0 ? (g.revenue / totals.revenue) : 0;
+          const labor = g.count * s.laborPerEvent;
+          const vat = Math.round(totals.vat * share);
+          const incomeTax = Math.round(totals.incomeTax * share);
+          const other = Math.round(totals.otherExpense * share);
+          const net = g.revenue - labor - vat - incomeTax - other;
+          return {
+            key: g.key, count: g.count, revenue: g.revenue, labor: labor,
+            vat: vat, incomeTax: incomeTax, tax: vat + incomeTax, other: other, net: net
+          };
+        });
+
+      const waitingAmount = waiting.reduce(function(a, c) { return a + mdTaxContractAmount(c); }, 0);
+      const signedRevenue = signed.reduce(function(a, c) { return a + mdTaxContractAmount(c); }, 0);
+      const undatedSignedCount = signed.filter(function(c) { return !mdTaxParseYM(c && c.weddingDate); }).length;
+
+      return {
+        settings: s,
+        period: period,
+        month: month,
+        monthKeys: monthKeys,
+        signedCount: signed.length,
+        signedRevenue: signedRevenue,
+        waitingCount: waiting.length,
+        waitingAmount: waitingAmount,
+        undatedSignedCount: undatedSignedCount,
+        undatedCount: undatedCount,
+        count: totals.count,
+        totals: totals,
+        monthly: monthly
+      };
+    }
+
+    let mdTaxMonthlyOpen = null;
+
+    function mdTaxEl(id) { return document.getElementById(id); }
+    function mdTaxSetText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
+
+    function mdTaxSyncPeriodOptions(result) {
+      const s = result.settings;
+      const periodSel = mdTaxEl('taxPeriodSelect');
+      if (periodSel) {
+        const yearsSet = { '2026': true, '2027': true };
+        result.monthKeys.forEach(function(ym) { yearsSet[ym.slice(0, 4)] = true; });
+        if (/^\d{4}$/.test(s.period)) yearsSet[s.period] = true;
+        const years = Object.keys(yearsSet).sort();
+        const wanted = [{ value: 'all', label: '전체 체결' }]
+          .concat(years.map(function(y) { return { value: y, label: y + '년' }; }))
+          .concat([{ value: 'month', label: '월별 선택' }]);
+        const sig = wanted.map(function(o) { return o.value + ':' + o.label; }).join('|');
+        if (periodSel.getAttribute('data-sig') !== sig) {
+          periodSel.innerHTML = wanted.map(function(o) {
+            return '<option value="' + escapeHtml(o.value) + '">' + escapeHtml(o.label) + '</option>';
+          }).join('');
+          periodSel.setAttribute('data-sig', sig);
+        }
+        if (periodSel.value !== s.period) periodSel.value = s.period;
+      }
+
+      const monthSel = mdTaxEl('taxMonthSelect');
+      if (monthSel) {
+        const keys = result.monthKeys.slice();
+        if (s.month && keys.indexOf(s.month) === -1) keys.push(s.month);
+        keys.sort();
+        const sig = keys.join('|');
+        if (monthSel.getAttribute('data-sig') !== sig) {
+          monthSel.innerHTML = keys.map(function(ym) {
+            const y = ym.slice(0, 4), mo = parseInt(ym.slice(5, 7), 10);
+            return '<option value="' + escapeHtml(ym) + '">' + escapeHtml(y + '년 ' + mo + '월') + '</option>';
+          }).join('');
+          monthSel.setAttribute('data-sig', sig);
+        }
+        if (s.period === 'month') {
+          monthSel.classList.remove('hidden');
+          if (result.month && monthSel.value !== result.month) monthSel.value = result.month;
+        } else {
+          monthSel.classList.add('hidden');
+        }
+      }
+    }
+
+    function mdTaxSyncInputs(force) {
+      const s = mdTaxGetSettings();
+      const pairs = [
+        ['taxLaborPerEvent', s.laborPerEvent],
+        ['taxOtherExpense', s.otherExpense],
+        ['taxInputVatCredit', s.inputVatCredit],
+        ['taxBasicDeduction', s.basicDeduction]
+      ];
+      const isSimple = s.taxType === 'simple';
+      pairs.forEach(function(p) {
+        const el = mdTaxEl(p[0]);
+        if (!el) return;
+        const focused = (document.activeElement === el);
+        const cur = parseMoney(el.value);
+        if (force || (!focused && cur !== p[1])) el.value = formatMoneyStr(p[1]);
+      });
+
+      // 매입세액 공제는 일반과세자일 때만 입력 가능
+      const creditEl = mdTaxEl('taxInputVatCredit');
+      if (creditEl) {
+        creditEl.disabled = isSimple;
+        const box = creditEl.closest('label');
+        if (box) box.classList.toggle('opacity-50', isSimple);
+      }
+
+      const btnG = mdTaxEl('taxTypeGeneralBtn');
+      const btnS = mdTaxEl('taxTypeSimpleBtn');
+      const activeCls = 'px-2.5 py-1 rounded-md text-[11px] font-extrabold transition bg-slate-900 text-white shadow-xs';
+      const inactiveCls = 'px-2.5 py-1 rounded-md text-[11px] font-extrabold transition text-slate-600 hover:text-slate-900';
+      if (btnG) { btnG.className = isSimple ? inactiveCls : activeCls; btnG.setAttribute('aria-pressed', String(!isSimple)); }
+      if (btnS) { btnS.className = isSimple ? activeCls : inactiveCls; btnS.setAttribute('aria-pressed', String(isSimple)); }
+    }
+
+    window.renderTaxDashboard = function() {
+      const section = mdTaxEl('taxDashboardSection');
+      if (!section) return;
+      // 관리자 화면 전용: 고객 모드·미인증 상태에서는 절대 렌더링하지 않는다.
+      if (window.appMode !== 'admin' || !isAdminAuthenticated) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      const s = mdTaxGetSettings();
+      const result = mdTaxComputeAll(window.contractPool, s);
+      const t = result.totals;
+
+      section.classList.remove('hidden');
+      mdTaxSyncPeriodOptions(result);
+      mdTaxSyncInputs(false);
+
+      // ── 핵심 KPI ──
+      mdTaxSetText('taxStatRevenue', mdTaxMoney(t.revenue));
+      mdTaxSetText('taxStatRevenueSub', t.count + '건 · 체결 완료 기준');
+      mdTaxSetText('taxStatLabor', mdTaxMoney(t.laborTotal));
+      mdTaxSetText('taxStatLaborSub', t.count + '건 × ' + mdTaxMoney(t.laborPerEvent));
+      mdTaxSetText('taxStatVat', mdTaxMoney(t.vat));
+
+      let vatSub;
+      if (t.taxType === 'general') {
+        vatSub = '일반과세 · 공급가액 ' + mdTaxMoney(t.supplyAmount);
+        if (t.inputVatCredit > 0) vatSub += ' · 매입세액 공제 ' + mdTaxMoney(t.inputVatCredit);
+      } else if (t.vatExempt) {
+        vatSub = '간이과세 · ' + (result.period === 'month'
+          ? ('연환산 ' + mdTaxMoney(t.annualizedRevenue) + ' < ')
+          : '연 매출 ') + '4,800만 원 미만 납부면제';
+      } else {
+        vatSub = '간이과세 · 부가가치율 30% 적용' + (result.period === 'month'
+          ? (' (연환산 ' + mdTaxMoney(t.annualizedRevenue) + ')')
+          : '');
+      }
+      mdTaxSetText('taxStatVatSub', vatSub);
+      mdTaxSetText('taxStatIncomeTax', mdTaxMoney(t.incomeTax));
+      mdTaxSetText('taxStatIncomeTaxSub', '국세 ' + mdTaxMoney(t.nationalTax) + ' + 지방세 ' + mdTaxMoney(t.incomeTax - t.nationalTax));
+      mdTaxSetText('taxStatNet', mdTaxMoney(t.net));
+      mdTaxSetText('taxStatNetSub', '순수익률 ' + mdTaxPct(t.net, t.revenue) + ' · 건당 ' + mdTaxMoney(t.netPerEvent));
+
+      const netCard = mdTaxEl('taxNetCard');
+      if (netCard) {
+        netCard.className = 'col-span-2 md:col-span-2 lg:col-span-1 p-3 rounded-xl border shadow-sm text-white '
+          + (t.net < 0
+            ? 'bg-gradient-to-br from-rose-600 to-rose-800 border-rose-700'
+            : 'bg-gradient-to-br from-emerald-600 to-emerald-800 border-emerald-700');
+      }
+
+      // ── 매출 배분 비율 바 ──
+      const labor = t.laborTotal, vat = t.vat, incomeTax = t.incomeTax, other = t.otherExpense, net = t.net;
+      const barBase = labor + vat + incomeTax + other + Math.max(0, net);
+      const widthOf = function(v) { return barBase > 0 ? Math.max(0, (v / barBase) * 100) : 0; };
+      const setBar = function(id, v) {
+        const el = mdTaxEl(id);
+        if (el) el.style.width = widthOf(v).toFixed(2) + '%';
+      };
+      setBar('taxBarLabor', labor);
+      setBar('taxBarVat', vat);
+      setBar('taxBarTax', incomeTax);
+      setBar('taxBarOther', other);
+      setBar('taxBarNet', net > 0 ? net : 0);
+
+      const legend = [
+        { key: 'labor', label: '인건비', dot: 'bg-amber-400', text: 'text-amber-800', amount: labor },
+        { key: 'vat', label: '부가세', dot: 'bg-rose-400', text: 'text-rose-800', amount: vat },
+        { key: 'tax', label: '종합소득세', dot: 'bg-violet-500', text: 'text-violet-800', amount: incomeTax },
+        { key: 'other', label: '기타 경비', dot: 'bg-slate-400', text: 'text-slate-700', amount: other },
+        { key: 'net', label: '실수령 순수익', dot: 'bg-emerald-500', text: (net < 0 ? 'text-rose-700' : 'text-emerald-800'), amount: net }
+      ];
+      const legendEl = mdTaxEl('taxBarLegend');
+      if (legendEl) {
+        legendEl.innerHTML = legend.map(function(it) {
+          return '<span class="inline-flex items-center gap-1 whitespace-nowrap" data-tax-legend="' + it.key + '">'
+            + '<span class="w-2 h-2 rounded-full ' + it.dot + ' inline-block shrink-0"></span>'
+            + '<span class="font-bold text-slate-600">' + it.label + '</span>'
+            + '<span class="font-extrabold tabular-nums ' + it.text + '">' + mdTaxMoney(it.amount) + '</span>'
+            + '<span class="text-slate-400 tabular-nums">' + mdTaxPct(it.amount, t.revenue) + '</span>'
+            + '</span>';
+        }).join('');
+      }
+
+      // ── 집계 기준 안내 ──
+      let scope = '집계 기준: 서명 완료(체결)된 삭제되지 않은 계약 · 금액은 총 계약 금액(feeTotal) · 예식일(weddingDate) 기준';
+      if (result.period === 'month' && result.month) {
+        scope += ' · ' + result.month.slice(0, 4) + '년 ' + parseInt(result.month.slice(5, 7), 10) + '월 예식';
+      } else if (result.period !== 'all') {
+        scope += ' · ' + result.period + '년 예식';
+      }
+      scope += '.';
+      scope += result.waitingCount > 0
+        ? (' 서명 대기 ' + result.waitingCount + '건(' + mdTaxMoney(result.waitingAmount) + ')은 제외했습니다.')
+        : ' 서명 대기 0건.';
+      if (result.period !== 'all' && result.undatedSignedCount > 0) {
+        scope += ' 예식일 미정 ' + result.undatedSignedCount + '건은 연도·월 필터에서 제외됩니다.';
+      }
+      mdTaxSetText('taxScopeNote', scope);
+
+      // ── 월별 손익 요약 표 ──
+      mdTaxSetText('taxMonthlyCountBadge', result.monthly.length + '개월');
+      const tbody = mdTaxEl('taxMonthlyBody');
+      if (tbody) {
+        if (!result.monthly.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="px-3 py-5 text-center text-slate-400 font-medium">표시할 체결 계약이 없습니다.</td></tr>';
+        } else {
+          const rowsHtml = result.monthly.map(function(m) {
+            let label = '예식일 미정';
+            let title = '';
+            if (m.key !== '__undated__') {
+              const y = m.key.slice(0, 4), mo = parseInt(m.key.slice(5, 7), 10);
+              label = y + '.' + String(mo).padStart(2, '0');
+              title = y + '년 ' + mo + '월';
+            }
+            const netCls = m.net < 0 ? 'text-rose-600' : 'text-emerald-700';
+            return '<tr' + (title ? ' title="' + title + '"' : '') + '>'
+              + '<td class="text-left px-1.5 sm:px-2.5 py-1.5 font-bold text-slate-700 whitespace-nowrap">' + label + '</td>'
+              + '<td class="px-1 sm:px-1.5 py-1.5 text-slate-600">' + m.count + '</td>'
+              + '<td class="px-1 sm:px-1.5 py-1.5 text-slate-700">' + m.revenue.toLocaleString('ko-KR') + '</td>'
+              + '<td class="px-1 sm:px-1.5 py-1.5 text-amber-700">' + m.labor.toLocaleString('ko-KR') + '</td>'
+              + '<td class="px-1 sm:px-1.5 py-1.5 text-rose-700">' + m.tax.toLocaleString('ko-KR') + '</td>'
+              + '<td class="px-1.5 sm:px-2.5 py-1.5 font-extrabold ' + netCls + '">' + m.net.toLocaleString('ko-KR') + '</td>'
+              + '</tr>';
+          }).join('');
+          const totalRow = '<tr class="bg-slate-50 border-t-2 border-slate-200 font-black text-slate-900">'
+            + '<td class="text-left px-1.5 sm:px-2.5 py-2">합계</td>'
+            + '<td class="px-1 sm:px-1.5 py-2">' + t.count + '</td>'
+            + '<td class="px-1 sm:px-1.5 py-2">' + t.revenue.toLocaleString('ko-KR') + '</td>'
+            + '<td class="px-1 sm:px-1.5 py-2 text-amber-800">' + t.laborTotal.toLocaleString('ko-KR') + '</td>'
+            + '<td class="px-1 sm:px-1.5 py-2 text-rose-800">' + t.totalTax.toLocaleString('ko-KR') + '</td>'
+            + '<td class="px-1.5 sm:px-2.5 py-2 ' + (t.net < 0 ? 'text-rose-700' : 'text-emerald-700') + '">' + t.net.toLocaleString('ko-KR') + '</td>'
+            + '</tr>';
+          tbody.innerHTML = rowsHtml + totalRow;
+        }
+      }
+
+      // 월별 표 접힘/펼침 상태 (처음에는 데스크톱 펼침 · 모바일 접힘)
+      if (mdTaxMonthlyOpen === null) {
+        mdTaxMonthlyOpen = (typeof window.innerWidth === 'number') ? (window.innerWidth >= 640) : true;
+      }
+      mdTaxApplyMonthlyOpen();
+    };
+
+    function mdTaxApplyMonthlyOpen() {
+      const wrap = mdTaxEl('taxMonthlyWrap');
+      const chev = mdTaxEl('taxMonthlyChevron');
+      const btn = mdTaxEl('taxMonthlyToggle');
+      if (wrap) wrap.classList.toggle('hidden', !mdTaxMonthlyOpen);
+      if (chev) chev.style.transform = mdTaxMonthlyOpen ? 'rotate(180deg)' : '';
+      if (btn) btn.setAttribute('aria-expanded', String(!!mdTaxMonthlyOpen));
+    }
+
+    window.handleTaxPeriodChange = function() {
+      const s = mdTaxGetSettings();
+      const el = mdTaxEl('taxPeriodSelect');
+      const next = el ? el.value : 'all';
+      s.period = (next === 'all' || next === 'month' || /^\d{4}$/.test(next)) ? next : 'all';
+      if (s.period === 'month' && !s.month) {
+        const keys = mdTaxMonthKeys(mdTaxCollectPool(window.contractPool).signed);
+        s.month = keys.length ? keys[keys.length - 1] : '';
+      }
+      mdTaxSaveSettings();
+      window.renderTaxDashboard();
+    };
+
+    window.handleTaxMonthChange = function() {
+      const s = mdTaxGetSettings();
+      const el = mdTaxEl('taxMonthSelect');
+      const v = el ? el.value : '';
+      if (/^\d{4}-\d{2}$/.test(v)) s.month = v;
+      mdTaxSaveSettings();
+      window.renderTaxDashboard();
+    };
+
+    window.setTaxType = function(type) {
+      const s = mdTaxGetSettings();
+      s.taxType = type === 'simple' ? 'simple' : 'general';
+      mdTaxSaveSettings();
+      window.renderTaxDashboard();
+    };
+
+    window.handleTaxMoneyInput = function(el) {
+      if (!el) return;
+      formatMoneyInput(el);
+      const key = el.id === 'taxLaborPerEvent' ? 'laborPerEvent'
+        : el.id === 'taxOtherExpense' ? 'otherExpense'
+        : el.id === 'taxInputVatCredit' ? 'inputVatCredit'
+        : el.id === 'taxBasicDeduction' ? 'basicDeduction' : null;
+      if (!key) return;
+      const s = mdTaxGetSettings();
+      s[key] = Math.max(0, parseMoney(el.value));
+      mdTaxSaveSettings();
+      window.renderTaxDashboard();
+    };
+
+    window.resetTaxSettings = function() {
+      const cur = mdTaxGetSettings();
+      const reset = mdTaxNormalizeSettings(Object.assign({}, MD_TAX_DEFAULTS));
+      reset.period = cur.period;   // 기간 필터는 유지하고 계산 기준값만 기본값으로 되돌린다
+      reset.month = cur.month;
+      mdTaxSettingsCache = reset;
+      mdTaxSaveSettings();
+      mdTaxSyncInputs(true);
+      window.renderTaxDashboard();
+    };
+
+    window.toggleTaxMonthlyTable = function() {
+      mdTaxMonthlyOpen = !mdTaxMonthlyOpen;
+      mdTaxApplyMonthlyOpen();
+    };
+
+    // 테스트·검증용 순수 함수 공개 (화면 동작에는 쓰이지 않음)
+    window.MD_TAX = {
+      defaults: MD_TAX_DEFAULTS,
+      brackets: MD_TAX_INCOME_BRACKETS,
+      parseYM: mdTaxParseYM,
+      normalize: mdTaxNormalizeSettings,
+      calc: mdTaxCalc,
+      compute: mdTaxComputeAll,
+      collect: mdTaxCollectPool,
+      getSettings: mdTaxGetSettings
     };
 
     function showToast(msg, type = 'info') {
