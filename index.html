@@ -466,6 +466,23 @@
       border-top: 1px solid #e2e8f0 !important;
     }
 
+    /* 관리자 대시보드 세금 카드: 기본 접힘 아코디언 (부드러운 펼침/접힘) */
+    .tax-collapsible {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .tax-collapsible.is-open {
+      grid-template-rows: 1fr;
+    }
+    .tax-collapsible > .tax-collapsible-inner {
+      overflow: hidden;
+      min-height: 0;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .tax-collapsible { transition: none; }
+    }
+
     /* 고객 모드: 관리자 전용 요소(짝꿍코드 관리 등)는 어떤 경우에도 화면에 노출하지 않는다 */
     body.client-mode .admin-only {
       display: none !important;
@@ -722,165 +739,6 @@
         </div>
       </div>
 
-      <!-- ============================================================
-           관리자 전용: 예상 세금 · 인건비 · 실수령 순수익 대시보드
-           (고객 화면·인쇄·PDF 절대 비노출: admin-only + hidden, 관리자 인증 후 JS로만 표시)
-           ============================================================ -->
-      <section id="taxDashboardSection" class="hidden admin-only bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-3.5 sm:p-5 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-amber-50/40 space-y-3">
-          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-            <div class="flex items-start gap-2.5 min-w-0">
-              <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                <i class="fa-solid fa-calculator text-base"></i>
-              </div>
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <h2 class="text-[15px] sm:text-lg font-extrabold text-slate-900">💰 예상 세금 · 인건비 · 실수령 순수익</h2>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">관리자 전용</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600">참고용 예상치</span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-relaxed">체결(서명 완료)된 계약의 예식일 기준으로 예상 부가가치세·종합소득세와 예식당 평균 인건비를 빼고, 실제로 가져가는 금액을 계산합니다.</p>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 shrink-0">
-              <label for="taxPeriodSelect" class="text-[11px] font-bold text-slate-600 whitespace-nowrap">기간</label>
-              <select id="taxPeriodSelect" onchange="handleTaxPeriodChange()" class="text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:border-brand-500">
-                <option value="all">전체 체결</option>
-                <option value="2026">2026년</option>
-                <option value="2027">2027년</option>
-                <option value="month">월별 선택</option>
-              </select>
-              <select id="taxMonthSelect" onchange="handleTaxMonthChange()" aria-label="월 선택" class="hidden text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:border-brand-500"></select>
-            </div>
-          </div>
-
-          <!-- 계산 기준값 (관리자 브라우저 localStorage 저장) -->
-          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-[11px] font-extrabold text-slate-700">과세 유형</span>
-                <div class="inline-flex p-0.5 rounded-lg bg-slate-200/80" role="group" aria-label="과세 유형 선택">
-                  <button type="button" id="taxTypeGeneralBtn" onclick="setTaxType('general')" aria-pressed="true" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition">일반과세자</button>
-                  <button type="button" id="taxTypeSimpleBtn" onclick="setTaxType('simple')" aria-pressed="false" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition">간이과세자</button>
-                </div>
-              </div>
-              <button type="button" id="taxResetBtn" onclick="resetTaxSettings()" class="shrink-0 text-[10.5px] font-bold text-slate-500 hover:text-slate-800 underline underline-offset-2">기본값으로</button>
-            </div>
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
-              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
-                <span class="block text-[10.5px] font-bold text-slate-500">예식당 평균 인건비</span>
-                <span class="flex items-baseline gap-1">
-                  <input type="text" inputmode="numeric" id="taxLaborPerEvent" value="140,000" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
-                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
-                </span>
-              </label>
-              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
-                <span class="block text-[10.5px] font-bold text-slate-500">기타 경비 (매입·교통·소품 등)</span>
-                <span class="flex items-baseline gap-1">
-                  <input type="text" inputmode="numeric" id="taxOtherExpense" value="0" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
-                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
-                </span>
-              </label>
-              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
-                <span class="block text-[10.5px] font-bold text-slate-500">매입세액 공제 (일반과세자)</span>
-                <span class="flex items-baseline gap-1">
-                  <input type="text" inputmode="numeric" id="taxInputVatCredit" value="0" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
-                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
-                </span>
-              </label>
-              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
-                <span class="block text-[10.5px] font-bold text-slate-500">종합소득세 기본공제</span>
-                <span class="flex items-baseline gap-1">
-                  <input type="text" inputmode="numeric" id="taxBasicDeduction" value="1,500,000" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
-                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
-                </span>
-              </label>
-            </div>
-            <p class="text-[10.5px] leading-relaxed text-slate-400">입력한 기준값은 이 브라우저에만 저장됩니다. 매입세액 공제는 일반과세자일 때만 예상 부가세에서 차감되고, 간이과세자는 연 매출 4,800만 원 미만 납부면제 또는 부가가치율 30% 가정으로 계산합니다.</p>
-          </div>
-        </div>
-
-        <div class="p-3.5 sm:p-5 space-y-4">
-          <!-- 핵심 KPI 5칸 -->
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
-            <div class="bg-slate-50/80 p-3 rounded-xl border border-slate-200">
-              <span class="text-[10.5px] sm:text-[11px] font-bold text-slate-500 block">총 매출 (예상)</span>
-              <span id="taxStatRevenue" class="text-base sm:text-lg font-black text-slate-900 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
-              <span id="taxStatRevenueSub" class="text-[10px] font-semibold text-slate-500 mt-0.5 block">0건 · 체결 완료 기준</span>
-            </div>
-            <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-200">
-              <span class="text-[10.5px] sm:text-[11px] font-bold text-amber-700 block">진행 인건비</span>
-              <span id="taxStatLabor" class="text-base sm:text-lg font-black text-amber-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
-              <span id="taxStatLaborSub" class="text-[10px] font-semibold text-amber-700/80 mt-0.5 block">0건 × 140,000원</span>
-            </div>
-            <div class="bg-rose-50/60 p-3 rounded-xl border border-rose-200">
-              <span class="text-[10.5px] sm:text-[11px] font-bold text-rose-700 block">예상 부가세</span>
-              <span id="taxStatVat" class="text-base sm:text-lg font-black text-rose-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
-              <span id="taxStatVatSub" class="text-[10px] font-semibold text-rose-700/80 mt-0.5 block">일반과세 · 공급가액 기준</span>
-            </div>
-            <div class="bg-violet-50/60 p-3 rounded-xl border border-violet-200">
-              <span class="text-[10.5px] sm:text-[11px] font-bold text-violet-700 block">예상 종합소득세</span>
-              <span id="taxStatIncomeTax" class="text-base sm:text-lg font-black text-violet-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
-              <span id="taxStatIncomeTaxSub" class="text-[10px] font-semibold text-violet-700/80 mt-0.5 block">지방소득세 포함</span>
-            </div>
-            <div id="taxNetCard" class="col-span-2 md:col-span-2 lg:col-span-1 p-3 rounded-xl border shadow-sm text-white bg-gradient-to-br from-emerald-600 to-emerald-800 border-emerald-700">
-              <span class="text-[10.5px] sm:text-[11px] font-bold text-emerald-100 block">진짜 순수익 (예상 실수령)</span>
-              <span id="taxStatNet" class="text-lg sm:text-xl font-black mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
-              <span id="taxStatNetSub" class="text-[10px] font-semibold text-emerald-100 mt-0.5 block">순수익률 0.0% · 건당 0원</span>
-            </div>
-          </div>
-
-          <!-- 매출 배분 비율 바 -->
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-              <span class="text-[11px] sm:text-xs font-extrabold text-slate-700">매출 배분 비율</span>
-              <span class="text-[10px] font-semibold text-slate-400">총 매출 = 인건비 + 부가세 + 종합소득세 + 기타 경비 + 실수령 순수익</span>
-            </div>
-            <div class="flex h-3.5 w-full rounded-full overflow-hidden bg-slate-100" id="taxBar">
-              <div id="taxBarLabor" class="bg-amber-400 h-full transition-all duration-300" style="width:0%"></div>
-              <div id="taxBarVat" class="bg-rose-400 h-full transition-all duration-300" style="width:0%"></div>
-              <div id="taxBarTax" class="bg-violet-500 h-full transition-all duration-300" style="width:0%"></div>
-              <div id="taxBarOther" class="bg-slate-400 h-full transition-all duration-300" style="width:0%"></div>
-              <div id="taxBarNet" class="bg-emerald-500 h-full transition-all duration-300" style="width:0%"></div>
-            </div>
-            <div id="taxBarLegend" class="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] text-slate-600"></div>
-          </div>
-
-          <!-- 집계 기준 안내 -->
-          <p id="taxScopeNote" class="text-[10.5px] leading-relaxed text-slate-500"></p>
-
-          <!-- 월별 손익 요약 표 (접힘/펼침) -->
-          <div class="rounded-xl border border-slate-200 overflow-hidden">
-            <button type="button" id="taxMonthlyToggle" onclick="toggleTaxMonthlyTable()" aria-expanded="false" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
-              <span class="text-[11.5px] sm:text-xs font-extrabold text-slate-700"><i class="fa-solid fa-table-list text-slate-400 mr-1"></i>월별 손익 요약 표<span id="taxMonthlyCountBadge" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">0개월</span></span>
-              <i id="taxMonthlyChevron" class="fa-solid fa-chevron-down text-[11px] text-slate-400 transition-transform"></i>
-            </button>
-            <div id="taxMonthlyWrap" class="hidden border-t border-slate-200">
-              <div class="overflow-x-auto">
-                <table class="w-full text-[10px] sm:text-xs text-right tabular-nums">
-                  <thead class="bg-white text-slate-500 border-b border-slate-200">
-                    <tr>
-                      <th class="text-left font-bold px-1.5 sm:px-2.5 py-2 whitespace-nowrap">월</th>
-                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">건수</th>
-                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">매출</th>
-                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">인건비</th>
-                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">세금</th>
-                      <th class="font-bold px-1.5 sm:px-2.5 py-2 whitespace-nowrap">순수익</th>
-                    </tr>
-                  </thead>
-                  <tbody id="taxMonthlyBody" class="divide-y divide-slate-100"></tbody>
-                </table>
-              </div>
-              <p id="taxMonthlyCaption" class="px-3 py-2 bg-slate-50 text-[10px] leading-relaxed text-slate-400 border-t border-slate-100">단위: 원. 월별 예상세금·순수익은 선택 기간 전체의 예상 부가세·종합소득세·기타 경비를 월 매출 비중으로 나눈 참고치입니다(원 단위 반올림으로 합계와 1~2원 다를 수 있음).</p>
-            </div>
-          </div>
-
-          <!-- 솔직한 안내 -->
-          <p class="text-[10.5px] leading-relaxed text-slate-400 border-t border-slate-100 pt-3">※ 참고용 예상치입니다. 근로소득(타 소득) 합산·공동사업 배분·실제 경비 처리·현금영수증/세금계산서 발행 여부에 따라 실제 세액은 달라지니 최종 신고 시 세무사 확인을 권장합니다.</p>
-        </div>
-      </section>
-
       <!-- 관리자 전용 실시간 입금 정산 요약 (계약금 완납 / 잔금 완납 / 총 수금 / 잔여 미수금) -->
       <div class="space-y-2.5">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
@@ -1048,6 +906,177 @@
           </table>
         </div>
       </div>
+
+      <!-- ============================================================
+           관리자 전용: 예상 세금 · 인건비 · 실수령 순수익 대시보드
+           · 대시보드 맨 아래 배치 · 기본 접힘(한 줄 요약 바를 클릭하면 펼침/접힘)
+           · 고객 화면·인쇄·PDF 절대 비노출: admin-only + hidden, 관리자 인증 후 JS로만 표시
+           ============================================================ -->
+      <section id="taxDashboardSection" class="hidden admin-only bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- 접힌 상태 한 줄 요약 바 (클릭 → 펼치기/접기) -->
+        <button type="button" id="taxSectionToggle" onclick="toggleTaxSection()" aria-expanded="false" aria-controls="taxSectionBody"
+          class="w-full text-left px-3.5 sm:px-5 py-3 sm:py-3.5 hover:bg-slate-50/80 transition cursor-pointer select-none grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+          <span class="flex items-center gap-1.5 sm:gap-2 min-w-0 sm:col-start-1">
+            <span class="text-[12.5px] sm:text-[15px] font-extrabold text-slate-900 whitespace-nowrap">💰 예상 세금 · 인건비 · 실수령 순수익</span>
+            <span class="px-1.5 sm:px-2 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-extrabold bg-amber-100 text-amber-800 whitespace-nowrap shrink-0">관리자 전용</span>
+          </span>
+          <span id="taxSummaryLine" class="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:order-2 sm:pl-3 sm:pr-1 sm:text-right text-[11px] sm:text-xs font-bold text-slate-600 tabular-nums leading-snug">매출 계산 중…</span>
+          <span class="order-2 sm:order-3 sm:col-start-3 sm:row-start-1 justify-self-end inline-flex items-center gap-1 text-[11px] sm:text-xs font-extrabold text-brand-700 whitespace-nowrap shrink-0">
+            <span id="taxSectionToggleLabel">펼쳐보기</span>
+            <i id="taxSectionChevron" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-300"></i>
+          </span>
+        </button>
+
+        <!-- 펼침 본문 (기본 접힘 · 부드러운 펼침/접힘) -->
+        <div id="taxSectionBody" class="tax-collapsible border-t border-slate-200" aria-hidden="true" inert>
+          <div class="tax-collapsible-inner">
+            <div class="p-3.5 sm:p-5 border-b border-slate-200 bg-gradient-to-r from-slate-50 via-white to-amber-50/40 space-y-3">
+              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div class="min-w-0 space-y-0.5">
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600">참고용 예상치</span>
+                  <p class="text-[11px] sm:text-xs text-slate-500 leading-relaxed">체결(서명 완료)된 계약의 예식일 기준으로 예상 부가가치세·종합소득세와 예식당 평균 인건비를 빼고, 실제로 가져가는 금액을 계산합니다.</p>
+                </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              <label for="taxPeriodSelect" class="text-[11px] font-bold text-slate-600 whitespace-nowrap">기간</label>
+              <select id="taxPeriodSelect" onchange="handleTaxPeriodChange()" class="text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:border-brand-500">
+                <option value="all">전체 체결</option>
+                <option value="2026">2026년</option>
+                <option value="2027">2027년</option>
+                <option value="month">월별 선택</option>
+              </select>
+              <select id="taxMonthSelect" onchange="handleTaxMonthChange()" aria-label="월 선택" class="hidden text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 focus:outline-hidden focus:border-brand-500"></select>
+            </div>
+          </div>
+
+          <!-- 계산 기준값 (관리자 브라우저 localStorage 저장) -->
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-extrabold text-slate-700">과세 유형</span>
+                <div class="inline-flex p-0.5 rounded-lg bg-slate-200/80" role="group" aria-label="과세 유형 선택">
+                  <button type="button" id="taxTypeGeneralBtn" onclick="setTaxType('general')" aria-pressed="true" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition">일반과세자</button>
+                  <button type="button" id="taxTypeSimpleBtn" onclick="setTaxType('simple')" aria-pressed="false" class="px-2.5 py-1 rounded-md text-[11px] font-extrabold transition">간이과세자</button>
+                </div>
+              </div>
+              <button type="button" id="taxResetBtn" onclick="resetTaxSettings()" class="shrink-0 text-[10.5px] font-bold text-slate-500 hover:text-slate-800 underline underline-offset-2">기본값으로</button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">예식당 평균 인건비</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxLaborPerEvent" value="140,000" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">기타 경비 (매입·교통·소품 등)</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxOtherExpense" value="0" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">매입세액 공제 (일반과세자)</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxInputVatCredit" value="0" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+              <label class="block bg-white rounded-lg border border-slate-200 px-2.5 py-2 transition">
+                <span class="block text-[10.5px] font-bold text-slate-500">종합소득세 기본공제</span>
+                <span class="flex items-baseline gap-1">
+                  <input type="text" inputmode="numeric" id="taxBasicDeduction" value="1,500,000" oninput="handleTaxMoneyInput(this)" class="w-full text-right text-sm font-black text-slate-900 tabular-nums bg-transparent focus:outline-hidden min-w-0">
+                  <span class="text-[11px] font-bold text-slate-500 shrink-0">원</span>
+                </span>
+              </label>
+            </div>
+            <p class="text-[10.5px] leading-relaxed text-slate-400">입력한 기준값은 이 브라우저에만 저장됩니다. 매입세액 공제는 일반과세자일 때만 예상 부가세에서 차감되고, 간이과세자는 연 매출 4,800만 원 미만 납부면제 또는 부가가치율 30% 가정으로 계산합니다.</p>
+          </div>
+            </div>
+
+        <div class="p-3.5 sm:p-5 space-y-4">
+          <!-- 핵심 KPI 5칸 -->
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-2.5">
+            <div class="bg-slate-50/80 p-3 rounded-xl border border-slate-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-slate-500 block">총 매출 (예상)</span>
+              <span id="taxStatRevenue" class="text-base sm:text-lg font-black text-slate-900 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatRevenueSub" class="text-[10px] font-semibold text-slate-500 mt-0.5 block">0건 · 체결 완료 기준</span>
+            </div>
+            <div class="bg-amber-50/60 p-3 rounded-xl border border-amber-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-amber-700 block">진행 인건비</span>
+              <span id="taxStatLabor" class="text-base sm:text-lg font-black text-amber-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatLaborSub" class="text-[10px] font-semibold text-amber-700/80 mt-0.5 block">0건 × 140,000원</span>
+            </div>
+            <div class="bg-rose-50/60 p-3 rounded-xl border border-rose-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-rose-700 block">예상 부가세</span>
+              <span id="taxStatVat" class="text-base sm:text-lg font-black text-rose-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatVatSub" class="text-[10px] font-semibold text-rose-700/80 mt-0.5 block">일반과세 · 공급가액 기준</span>
+            </div>
+            <div class="bg-violet-50/60 p-3 rounded-xl border border-violet-200">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-violet-700 block">예상 종합소득세</span>
+              <span id="taxStatIncomeTax" class="text-base sm:text-lg font-black text-violet-800 mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatIncomeTaxSub" class="text-[10px] font-semibold text-violet-700/80 mt-0.5 block">지방소득세 포함</span>
+            </div>
+            <div id="taxNetCard" class="col-span-2 md:col-span-2 lg:col-span-1 p-3 rounded-xl border shadow-sm text-white bg-gradient-to-br from-emerald-600 to-emerald-800 border-emerald-700">
+              <span class="text-[10.5px] sm:text-[11px] font-bold text-emerald-100 block">진짜 순수익 (예상 실수령)</span>
+              <span id="taxStatNet" class="text-lg sm:text-xl font-black mt-0.5 block tabular-nums whitespace-nowrap">0원</span>
+              <span id="taxStatNetSub" class="text-[10px] font-semibold text-emerald-100 mt-0.5 block">순수익률 0.0% · 건당 0원</span>
+            </div>
+          </div>
+
+          <!-- 매출 배분 비율 바 -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+              <span class="text-[11px] sm:text-xs font-extrabold text-slate-700">매출 배분 비율</span>
+              <span class="text-[10px] font-semibold text-slate-400">총 매출 = 인건비 + 부가세 + 종합소득세 + 기타 경비 + 실수령 순수익</span>
+            </div>
+            <div class="flex h-3.5 w-full rounded-full overflow-hidden bg-slate-100" id="taxBar">
+              <div id="taxBarLabor" class="bg-amber-400 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarVat" class="bg-rose-400 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarTax" class="bg-violet-500 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarOther" class="bg-slate-400 h-full transition-all duration-300" style="width:0%"></div>
+              <div id="taxBarNet" class="bg-emerald-500 h-full transition-all duration-300" style="width:0%"></div>
+            </div>
+            <div id="taxBarLegend" class="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] sm:text-[11px] text-slate-600"></div>
+          </div>
+
+          <!-- 집계 기준 안내 -->
+          <p id="taxScopeNote" class="text-[10.5px] leading-relaxed text-slate-500"></p>
+
+          <!-- 월별 손익 요약 표 (접힘/펼침) -->
+          <div class="rounded-xl border border-slate-200 overflow-hidden">
+            <button type="button" id="taxMonthlyToggle" onclick="toggleTaxMonthlyTable()" aria-expanded="false" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-slate-50 hover:bg-slate-100 transition text-left">
+              <span class="text-[11.5px] sm:text-xs font-extrabold text-slate-700"><i class="fa-solid fa-table-list text-slate-400 mr-1"></i>월별 손익 요약 표<span id="taxMonthlyCountBadge" class="ml-1.5 px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold">0개월</span></span>
+              <i id="taxMonthlyChevron" class="fa-solid fa-chevron-down text-[11px] text-slate-400 transition-transform"></i>
+            </button>
+            <div id="taxMonthlyWrap" class="hidden border-t border-slate-200">
+              <div class="overflow-x-auto">
+                <table class="w-full text-[10px] sm:text-xs text-right tabular-nums">
+                  <thead class="bg-white text-slate-500 border-b border-slate-200">
+                    <tr>
+                      <th class="text-left font-bold px-1.5 sm:px-2.5 py-2 whitespace-nowrap">월</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">건수</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">매출</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">인건비</th>
+                      <th class="font-bold px-1 sm:px-1.5 py-2 whitespace-nowrap">세금</th>
+                      <th class="font-bold px-1.5 sm:px-2.5 py-2 whitespace-nowrap">순수익</th>
+                    </tr>
+                  </thead>
+                  <tbody id="taxMonthlyBody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+              <p id="taxMonthlyCaption" class="px-3 py-2 bg-slate-50 text-[10px] leading-relaxed text-slate-400 border-t border-slate-100">단위: 원. 월별 예상세금·순수익은 선택 기간 전체의 예상 부가세·종합소득세·기타 경비를 월 매출 비중으로 나눈 참고치입니다(원 단위 반올림으로 합계와 1~2원 다를 수 있음).</p>
+            </div>
+          </div>
+
+          <!-- 솔직한 안내 -->
+          <p class="text-[10.5px] leading-relaxed text-slate-400 border-t border-slate-100 pt-3">※ 참고용 예상치입니다. 근로소득(타 소득) 합산·공동사업 배분·실제 경비 처리·현금영수증/세금계산서 발행 여부에 따라 실제 세액은 달라지니 최종 신고 시 세무사 확인을 권장합니다.</p>
+        </div>
+          </div>
+        </div>
+      </section>
+
     </div>
 
     <!-- BUDDY CODE MANAGEMENT SECTION (관리자 전용 짝꿍코드 통합 관리 페이지) -->
@@ -7232,6 +7261,59 @@
     }
 
     let mdTaxMonthlyOpen = null;
+    // ── 세금 카드 접기/펼치기 상태 (기본: 접힘 · 같은 탭 세션 안에서만 유지) ──
+    const MD_TAX_OPEN_SESSION_KEY = 'MD_TAX_DASH_OPEN_SESSION_V1';
+    let mdTaxSectionOpen = null;
+
+    function mdTaxReadSectionOpen() {
+      if (mdTaxSectionOpen !== null) return mdTaxSectionOpen;
+      let saved = '';
+      try { saved = sessionStorage.getItem(MD_TAX_OPEN_SESSION_KEY) || ''; } catch (e) {}
+      mdTaxSectionOpen = (saved === '1');   // 처음 열었을 때는 항상 접힘
+      return mdTaxSectionOpen;
+    }
+
+    function mdTaxSaveSectionOpen() {
+      try { sessionStorage.setItem(MD_TAX_OPEN_SESSION_KEY, mdTaxSectionOpen ? '1' : '0'); } catch (e) {}
+    }
+
+    function mdTaxApplySectionOpen() {
+      const open = mdTaxReadSectionOpen();
+      const btn = mdTaxEl('taxSectionToggle');
+      const body = mdTaxEl('taxSectionBody');
+      const label = mdTaxEl('taxSectionToggleLabel');
+      const chev = mdTaxEl('taxSectionChevron');
+      if (btn) btn.setAttribute('aria-expanded', String(open));
+      if (body) {
+        body.classList.toggle('is-open', open);
+        body.setAttribute('aria-hidden', String(!open));
+        if (open) body.removeAttribute('inert');
+        else body.setAttribute('inert', '');
+      }
+      if (label) label.textContent = open ? '접기' : '펼쳐보기';
+      if (chev) chev.style.transform = open ? 'rotate(180deg)' : '';
+    }
+
+    window.toggleTaxSection = function() {
+      mdTaxSectionOpen = !mdTaxReadSectionOpen();
+      mdTaxSaveSectionOpen();
+      mdTaxApplySectionOpen();
+    };
+
+    // 매출 요약용 짧은 금액 표기 (1,893만 / 1억 2,345만 / 0원)
+    function mdTaxShortRevenue(n) {
+      const v = Math.max(0, Math.round(Number(n) || 0));
+      if (v === 0) return '0원';
+      if (v >= 100000000) {
+        const eok = Math.floor(v / 100000000);
+        const man = Math.round((v % 100000000) / 10000);
+        return eok.toLocaleString('ko-KR') + '억' + (man > 0 ? ' ' + man.toLocaleString('ko-KR') + '만' : '만');
+      }
+      const man = Math.round(v / 10000);
+      if (man < 1) return v.toLocaleString('ko-KR') + '원';
+      return man.toLocaleString('ko-KR') + '만';
+    }
+
 
     function mdTaxEl(id) { return document.getElementById(id); }
     function mdTaxSetText(id, text) { const el = document.getElementById(id); if (el) el.textContent = text; }
@@ -7355,6 +7437,15 @@
       mdTaxSetText('taxStatNet', mdTaxMoney(t.net));
       mdTaxSetText('taxStatNetSub', '순수익률 ' + mdTaxPct(t.net, t.revenue) + ' · 건당 ' + mdTaxMoney(t.netPerEvent));
 
+      // ── 접힌 한 줄 요약 바 (선택 기간의 실제 계산값) ──
+      let periodPrefix = '';
+      if (result.period === 'month' && result.month) {
+        periodPrefix = result.month.slice(0, 4) + '년 ' + parseInt(result.month.slice(5, 7), 10) + '월 · ';
+      } else if (result.period !== 'all') {
+        periodPrefix = result.period + '년 · ';
+      }
+      mdTaxSetText('taxSummaryLine', periodPrefix + '매출 ' + mdTaxShortRevenue(t.revenue) + ' · 순수익 ' + mdTaxMoney(t.net) + ' (' + mdTaxPct(t.net, t.revenue) + ')');
+
       const netCard = mdTaxEl('taxNetCard');
       if (netCard) {
         netCard.className = 'col-span-2 md:col-span-2 lg:col-span-1 p-3 rounded-xl border shadow-sm text-white '
@@ -7454,6 +7545,7 @@
         mdTaxMonthlyOpen = (typeof window.innerWidth === 'number') ? (window.innerWidth >= 640) : true;
       }
       mdTaxApplyMonthlyOpen();
+      mdTaxApplySectionOpen();
     };
 
     function mdTaxApplyMonthlyOpen() {
