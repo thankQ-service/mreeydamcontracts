@@ -37,6 +37,8 @@
   <!-- PDF Generation Libraries (초기 로딩 블로킹 방지를 위해 defer 적용) -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <!-- 일정 엑셀(.xlsx) 생성용 라이브러리 (defer: 초기 로딩 비차단) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 
   <style>
     body {
@@ -487,6 +489,18 @@
     body.client-mode .admin-only {
       display: none !important;
     }
+    /* 동행 파트너 지정 모달: 선택된 원탭 버튼 강조 */
+    #partnerAssignModal .partner-opt[aria-pressed="true"] {
+      border-color: #0f172a !important;
+      box-shadow: 0 0 0 2px #0f172a;
+    }
+    /* 계약서 목록 표: 8열(동행 파트너 포함)이 데스크톱 폭(1024px)에서 가로 넘침 없이 들어오도록 여백만 미세 조정 */
+    .md-contracts-table th, .md-contracts-table td { padding-left: 9px; padding-right: 9px; }
+    .md-contracts-table td:nth-child(3) span.truncate { max-width: 110px; }
+    .md-contracts-table td:nth-child(5) button { padding-left: 6px; padding-right: 6px; font-size: 10px; }
+    .md-contracts-table td:nth-child(7) > span { padding-left: 8px; padding-right: 8px; }
+    .md-contracts-table td:nth-child(8) button { padding-left: 6px; padding-right: 6px; }
+    .md-contracts-table [data-partner-badge] { font-size: 10.5px; padding-left: 6px; padding-right: 6px; gap: 4px; }
     /* 고객 진행 현황 카드·후기 이벤트 카드는 화면 안내용이므로 PDF 캡처·인쇄 지면에는 절대 포함하지 않는다 */
     .pdf-render-mode #clientStatusSummaryCard,
     .pdf-render-mode #clientReviewEventCard {
@@ -505,7 +519,7 @@
         margin: 0 !important;
         padding: 0 !important;
       }
-      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddyCodePickerModal, #buddySettleModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
+      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddyCodePickerModal, #buddySettleModal, #buddySection, #partnerMemoModal, #partnerAssignModal, #scheduleExcelModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
         display: none !important;
       }
       #printOfficialDoc {
@@ -871,24 +885,40 @@
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-3.5 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">계약서 통합 관리 보관함</h2>
-            <p class="text-xs text-slate-500 mt-0.5">발행된 모든 전자계약서의 실시간 체결 상태를 조회하고 안전하게 관리합니다.</p>
+        <div class="p-3.5 sm:p-5 border-b border-slate-200 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-slate-900">계약서 통합 관리 보관함</h2>
+              <p class="text-xs text-slate-500 mt-0.5">발행된 모든 전자계약서의 실시간 체결 상태를 조회하고 안전하게 관리합니다.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="btnScheduleExcel" onclick="openScheduleExcelModal()" class="admin-only shrink-0 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition">
+                <i class="fa-solid fa-file-excel"></i> 일정 엑셀(.xlsx)
+              </button>
+              <button onclick="createNewContractDraft()" class="shrink-0 px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-plus"></i> 새 계약서
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2">
             <div class="relative flex-1 sm:flex-initial">
               <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400"></i>
               <input type="text" id="searchInput" oninput="renderDashboardTable()" placeholder="고객명, 연락처, 예식장 검색" class="text-xs pl-8 pr-3 py-2 rounded-lg border border-slate-300 w-full sm:w-64 focus:outline-hidden focus:border-brand-500">
             </div>
-            <button onclick="createNewContractDraft()" class="shrink-0 px-3 py-2 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold flex items-center gap-1.5 transition">
-              <i class="fa-solid fa-plus"></i> 새 계약서
-            </button>
+            <select id="partnerFilterSelect" onchange="renderDashboardTable()" aria-label="동행 파트너 필터" class="admin-only text-xs font-bold px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-slate-800 w-full sm:w-auto focus:outline-hidden focus:border-brand-500">
+              <option value="all">전체</option>
+              <option value="unassigned_both">미배정(양측)</option>
+              <option value="강대리">강대리</option>
+              <option value="이천">이천</option>
+              <option value="입주민">입주민</option>
+              <option value="one_side">한측</option>
+            </select>
+            <span id="partnerSummaryLine" class="admin-only text-[11px] font-bold text-slate-500 leading-snug sm:ml-auto"></span>
           </div>
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs border-collapse min-w-[680px]">
+          <table class="w-full text-left text-xs border-collapse min-w-[780px] md-contracts-table">
             <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
               <tr>
                 <th class="p-3">문서번호</th>
@@ -896,6 +926,7 @@
                 <th class="p-3">예식일시 / 장소</th>
                 <th class="p-3 text-right">최종 금액</th>
                 <th class="p-3 text-center">입금 현황 (관리자)</th>
+                <th class="p-3 text-center admin-only">동행 파트너</th>
                 <th class="p-3 text-center">체결 상태</th>
                 <th class="p-3 text-center">관리 작업</th>
               </tr>
@@ -2857,6 +2888,108 @@
     </div>
   </div>
 
+  <!-- 관리자 전용 동행 파트너 지정 모달 (고객 화면·인쇄·PDF 비노출) -->
+  <div id="partnerAssignModal" class="hidden admin-only fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if (event.target === this) closePartnerAssignModal()">
+    <div class="bg-white w-full sm:max-w-md max-h-[90vh] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div class="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-user-group text-brand-600"></i>
+            <span>동행 파트너 지정</span>
+          </h3>
+          <p id="partnerAssignCurrent" class="text-[11px] text-slate-500 font-semibold mt-0.5 truncate">-</p>
+        </div>
+        <button type="button" onclick="closePartnerAssignModal()" aria-label="닫기" class="shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 text-xs overscroll-contain">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1">
+          <p id="partnerAssignTargetName" class="text-sm font-black text-slate-900">-</p>
+          <p id="partnerAssignTargetInfo" class="text-[11.5px] font-semibold text-slate-600">-</p>
+          <p id="partnerAssignTargetSide" class="text-[11px] font-bold text-slate-500">-</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-extrabold text-slate-700 mb-1.5">파트너 선택 <span class="font-medium text-slate-400">(탭하여 선택 후 저장)</span></p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-partner-option="" onclick="selectPartnerAssignOption('')" aria-pressed="false" class="partner-opt flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700 transition cursor-pointer">
+              <span class="w-3.5 h-3.5 rounded-full bg-slate-300 shrink-0"></span><span>미설정</span>
+            </button>
+            <button type="button" data-partner-option="강대리" onclick="selectPartnerAssignOption('강대리')" aria-pressed="false" class="partner-opt flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-slate-200 hover:brightness-95 text-xs font-extrabold transition cursor-pointer" style="background-color:#FEF3C7;color:#92400E;">
+              <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color:#FBD75B;"></span><span>강대리</span>
+            </button>
+            <button type="button" data-partner-option="이천" onclick="selectPartnerAssignOption('이천')" aria-pressed="false" class="partner-opt flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-slate-200 hover:brightness-95 text-xs font-extrabold transition cursor-pointer" style="background-color:#DCFCE7;color:#166534;">
+              <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color:#51B749;"></span><span>이천</span>
+            </button>
+            <button type="button" data-partner-option="입주민" onclick="selectPartnerAssignOption('입주민')" aria-pressed="false" class="partner-opt flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-slate-200 hover:brightness-95 text-xs font-extrabold transition cursor-pointer" style="background-color:#F3E8FF;color:#6B21A8;">
+              <span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color:#DBADFF;"></span><span>입주민</span>
+            </button>
+          </div>
+        </div>
+        <div>
+          <label for="partnerAssignCustomInput" class="block text-[11px] font-extrabold text-slate-700 mb-1.5">직접 입력 <span class="font-medium text-slate-400">(새 파트너가 생기면 이름 입력)</span></label>
+          <input type="text" id="partnerAssignCustomInput" maxlength="20" autocomplete="off" oninput="onPartnerAssignCustomInput()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); savePartnerAssign(); }" placeholder="예: 홍길동" class="w-full p-2.5 border-2 border-slate-200 focus:border-brand-500 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden">
+        </div>
+      </div>
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center gap-2 shrink-0">
+        <button type="button" onclick="closePartnerAssignModal()" class="w-1/3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50">취소</button>
+        <button type="button" id="btnSavePartnerAssign" onclick="savePartnerAssign()" class="flex-1 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-md shadow-brand-500/20 flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-floppy-disk"></i> 파트너 저장
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자 전용 월별 시트 일정 엑셀(.xlsx) 다운로드 옵션 모달 (고객 화면·인쇄·PDF 비노출) -->
+  <div id="scheduleExcelModal" class="hidden admin-only fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if (event.target === this) closeScheduleExcelModal()">
+    <div class="bg-white w-full sm:max-w-md max-h-[90vh] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div class="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-excel text-emerald-600"></i>
+            <span>일정 엑셀(.xlsx) 다운로드</span>
+          </h3>
+          <p class="text-[11px] text-slate-500 font-semibold mt-0.5">월별 시트 · 일자/시각순 · 5색 동행 파트너 색상 포함</p>
+        </div>
+        <button type="button" onclick="closeScheduleExcelModal()" aria-label="닫기" class="shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 text-xs overscroll-contain">
+        <div>
+          <label for="scheduleExcelPeriod" class="block text-[11px] font-extrabold text-slate-700 mb-1.5">기간 선택</label>
+          <select id="scheduleExcelPeriod" onchange="updateScheduleExcelPreview()" class="w-full text-xs font-bold px-3 py-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-800 focus:outline-hidden focus:border-emerald-500">
+            <option value="all">전체</option>
+          </select>
+        </div>
+        <div>
+          <p class="text-[11px] font-extrabold text-slate-700 mb-1.5">포함 범위</p>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-slate-200 hover:bg-slate-50 cursor-pointer">
+              <input type="radio" name="scheduleExcelScope" value="signed" checked onchange="updateScheduleExcelPreview()" class="w-4 h-4 accent-emerald-600">
+              <span class="text-xs font-extrabold text-slate-800">서명완료만</span>
+            </label>
+            <label class="flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 border-slate-200 hover:bg-slate-50 cursor-pointer">
+              <input type="radio" name="scheduleExcelScope" value="all" onchange="updateScheduleExcelPreview()" class="w-4 h-4 accent-emerald-600">
+              <span class="text-xs font-extrabold text-slate-800">서명대기 포함</span>
+            </label>
+          </div>
+        </div>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+          <p class="text-[11px] font-extrabold text-emerald-800">선택 조건 미리보기</p>
+          <p id="scheduleExcelPreview" class="text-xs font-black text-emerald-900 mt-1 leading-relaxed">-</p>
+        </div>
+        <p class="text-[10.5px] leading-relaxed text-slate-400">시트 구성: 전체 요약(월별 집계·합계 수식·5색 범례) → 전체 일정 → 월별 시트(예식이 있는 월 자동 생성). 동행 파트너 열은 엑셀에서도 드롭다운으로 수정할 수 있습니다.</p>
+      </div>
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center gap-2 shrink-0">
+        <button type="button" onclick="closeScheduleExcelModal()" class="w-1/3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50">취소</button>
+        <button type="button" id="btnScheduleExcelDownload" onclick="downloadScheduleExcel()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-md shadow-emerald-500/20 flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-file-arrow-down"></i> 엑셀 다운로드
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 토스트 알림 컨테이너 -->
   <div id="toastContainer" class="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-50 space-y-2 pointer-events-none max-w-[90vw] sm:max-w-md"></div>
 
@@ -4285,6 +4418,7 @@
       if (!tbody) return;
 
       const q = document.getElementById('searchInput')?.value?.trim().toLowerCase() || '';
+      const partnerFilter = document.getElementById('partnerFilterSelect')?.value || 'all';
       const list = Object.values(window.contractPool).filter(c => c && !c._deleted).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
       let total = list.length;
@@ -4336,6 +4470,9 @@
           balanceUnpaidCount++;
         }
 
+        // 동행 파트너 필터 (기존 검색·정렬과 함께 동작 · 통계 집계는 전체 기준 유지)
+        if (!window.mdMatchesPartnerFilter(c, partnerFilter)) return false;
+
         if (!q) return true;
         return (c.clientName && c.clientName.toLowerCase().includes(q)) ||
                (c.clientPhone && c.clientPhone.includes(q)) ||
@@ -4373,8 +4510,18 @@
         renderBuddyManagementView();
       }
 
+      // 동행 파트너 현황 요약 카운트 (전체 계약 기준 · 지정/해제 즉시 갱신)
+      const pCounts = window.mdComputePartnerSummary(list);
+      const pSummaryEl = document.getElementById('partnerSummaryLine');
+      if (pSummaryEl) {
+        pSummaryEl.textContent = `동행 파트너 현황 · 강대리 ${pCounts['강대리']} · 이천 ${pCounts['이천']} · 입주민 ${pCounts['입주민']} · 미배정(양측) ${pCounts['양측']} · 한측 ${pCounts['한측']}` + (pCounts['custom'] ? ` · 직접입력 ${pCounts['custom']}` : '');
+      }
+
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">등록된 계약서가 없습니다. [+ 새 계약서]를 눌러 작성해 보세요.</td></tr>`;
+        const emptyMsg = list.length === 0
+          ? '등록된 계약서가 없습니다. [+ 새 계약서]를 눌러 작성해 보세요.'
+          : '조건에 맞는 계약서가 없습니다. 검색어나 동행 파트너 필터를 확인해 주세요.';
+        tbody.innerHTML = `<tr><td colspan="8" class="p-8 text-center text-slate-400">${emptyMsg}</td></tr>`;
         return;
       }
 
@@ -4426,6 +4573,9 @@
                 ${isBalancePaid ? '✓ 잔금 완납' : '잔금 미납'}
               </button>
             </div>
+          </td>
+          <td class="p-3 text-center whitespace-nowrap admin-only">
+            ${window.mdGetPartnerBadgeHtml(c)}
           </td>
           <td class="p-3 text-center whitespace-nowrap">
             ${isSigned
@@ -4813,6 +4963,745 @@
         detailBox.classList.add('hidden');
       }
     };
+
+    // ════════════════════════════════════════════════════════════════════
+    // 동행 파트너 지정 (관리자 전용) · 5색 팔레트 (구글 캘린더와 동일 색상)
+    //   강대리 #FBD75B / 이천 #51B749 / 입주민 #DBADFF
+    //   양측(미배정) #5484ED / 한측(2인 1조) #DC2127
+    // ════════════════════════════════════════════════════════════════════
+    const MD_PARTNER_PALETTE = {
+      '강대리': { key: '강대리', label: '강대리', calendar: '#FBD75B', bg: '#FEF3C7', fg: '#92400E' },
+      '이천': { key: '이천', label: '이천', calendar: '#51B749', bg: '#DCFCE7', fg: '#166534' },
+      '입주민': { key: '입주민', label: '입주민', calendar: '#DBADFF', bg: '#F3E8FF', fg: '#6B21A8' },
+      '양측': { key: '양측', label: '미배정 (양측)', calendar: '#5484ED', bg: '#DBEAFE', fg: '#1E40AF' },
+      '한측': { key: '한측', label: '한측 (2인 1조)', calendar: '#DC2127', bg: '#FEE2E2', fg: '#991B1B' },
+      'custom': { key: 'custom', label: '직접 입력', calendar: '#94A3B8', bg: '#F1F5F9', fg: '#334155' }
+    };
+    const MD_PARTNER_PRESETS = ['강대리', '이천', '입주민'];
+    window.MD_PARTNER_PALETTE = MD_PARTNER_PALETTE;
+    window.MD_PARTNER_PRESETS = MD_PARTNER_PRESETS;
+
+    let partnerAssignTargetId = null;
+    let partnerAssignSelected = '';
+
+    window.mdGetPartnerName = function(c) {
+      return String((c && c.partner) || '').trim();
+    };
+
+    // 서비스 유형/담당 측으로 '양측(4인 2조)' · '한측(2인 1조)' 구분을 판정한다.
+    window.mdGetSideCategory = function(c) {
+      const t = String((c && c.serviceType) || '').trim();
+      const s = String((c && c.serviceSide) || '').trim();
+      if (t.indexOf('양측') !== -1 || s.indexOf('양측') !== -1) return '양측';
+      if (t.indexOf('일반') !== -1 || t.indexOf('2인') !== -1 || s === '신랑측' || s === '신부측') return '한측';
+      return '양측';
+    };
+
+    // 5색 키: 강대리 / 이천 / 입주민 / 양측(미배정) / 한측 / custom(직접 입력)
+    window.mdGetPartnerKey = function(c) {
+      const p = window.mdGetPartnerName(c);
+      if (p === '강대리' || p === '이천' || p === '입주민') return p;
+      if (p) return 'custom';
+      return window.mdGetSideCategory(c) === '한측' ? '한측' : '양측';
+    };
+
+    window.mdGetPartnerBadgeLabel = function(c) {
+      const p = window.mdGetPartnerName(c);
+      if (p) return p;
+      return window.mdGetPartnerKey(c) === '한측' ? '한측 (2인 1조)' : '미배정 (양측)';
+    };
+
+    window.mdGetPartnerBadgeHtml = function(c) {
+      const key = window.mdGetPartnerKey(c);
+      const pal = MD_PARTNER_PALETTE[key] || MD_PARTNER_PALETTE['custom'];
+      const label = window.mdGetPartnerBadgeLabel(c);
+      const tip = (key === '양측')
+        ? '미배정 (양측) · 클릭해서 동행 파트너 지정'
+        : (key === '한측')
+          ? '한측 (2인 1조) · 클릭해서 동행 파트너 지정'
+          : ('동행 파트너: ' + label + ' · 클릭해서 변경');
+      return `<button type="button" data-partner-badge="1" data-partner-key="${escapeHtml(key)}" data-contract-id="${escapeHtml(c.id)}" onclick="openPartnerAssignModal('${escapeJsAttr(c.id)}')" title="${escapeHtml(tip)}" class="admin-only inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-extrabold transition hover:brightness-95 cursor-pointer whitespace-nowrap" style="background-color:${pal.bg};color:${pal.fg};border-color:${pal.fg}55;"><span aria-hidden="true" style="width:8px;height:8px;border-radius:9999px;background-color:${pal.calendar};display:inline-block;flex:0 0 8px;"></span><span>${escapeHtml(label)}</span></button>`;
+    };
+
+    window.mdMatchesPartnerFilter = function(c, filter) {
+      const f = filter || 'all';
+      if (f === 'all') return true;
+      const p = window.mdGetPartnerName(c);
+      if (f === 'unassigned_both') return !p && window.mdGetSideCategory(c) === '양측';
+      if (f === 'one_side') return !p && window.mdGetSideCategory(c) === '한측';
+      if (f === '강대리' || f === '이천' || f === '입주민') return p === f;
+      return true;
+    };
+
+    window.mdComputePartnerSummary = function(list) {
+      const counts = { '강대리': 0, '이천': 0, '입주민': 0, '양측': 0, '한측': 0, 'custom': 0 };
+      (list || []).forEach(c => {
+        if (!c || c._deleted === true || c._deleted === 'true') return;
+        counts[window.mdGetPartnerKey(c)]++;
+      });
+      return counts;
+    };
+
+    window.openPartnerAssignModal = function(id) {
+      if (window.appMode !== 'admin') return;
+      const c = window.contractPool[id];
+      if (!c) {
+        showToast('계약서를 찾을 수 없습니다.', 'warning');
+        return;
+      }
+      partnerAssignTargetId = id;
+      const cur = window.mdGetPartnerName(c);
+      partnerAssignSelected = (cur === '강대리' || cur === '이천' || cur === '입주민') ? cur : (cur ? '__custom' : '');
+      const nameEl = document.getElementById('partnerAssignTargetName');
+      const infoEl = document.getElementById('partnerAssignTargetInfo');
+      const sideEl = document.getElementById('partnerAssignTargetSide');
+      const curEl = document.getElementById('partnerAssignCurrent');
+      const input = document.getElementById('partnerAssignCustomInput');
+      if (nameEl) nameEl.textContent = (c.clientName || '성명 미입력') + ' 고객님';
+      if (infoEl) infoEl.textContent = `${c.weddingDate || '일자 미정'} ${c.weddingTime || ''} · ${c.weddingHall || '예식장 미입력'}`.trim();
+      if (sideEl) sideEl.textContent = window.mdGetSideCategory(c) === '한측' ? '구분: 한측 (2인 1조)' : '구분: 양측 (4인 2조)';
+      if (curEl) curEl.textContent = cur ? ('현재 지정: ' + cur) : ('현재: ' + window.mdGetPartnerBadgeLabel(c));
+      if (input) input.value = (cur && cur !== '강대리' && cur !== '이천' && cur !== '입주민') ? cur : '';
+      window.updatePartnerAssignSelection();
+      document.getElementById('partnerAssignModal')?.classList.remove('hidden');
+    };
+
+    window.closePartnerAssignModal = function() {
+      partnerAssignTargetId = null;
+      document.getElementById('partnerAssignModal')?.classList.add('hidden');
+    };
+
+    window.selectPartnerAssignOption = function(val) {
+      partnerAssignSelected = val || '';
+      const input = document.getElementById('partnerAssignCustomInput');
+      if (input) input.value = '';
+      window.updatePartnerAssignSelection();
+    };
+
+    window.onPartnerAssignCustomInput = function() {
+      const input = document.getElementById('partnerAssignCustomInput');
+      const v = input ? input.value.trim() : '';
+      partnerAssignSelected = v ? '__custom' : '';
+      window.updatePartnerAssignSelection();
+    };
+
+    window.updatePartnerAssignSelection = function() {
+      document.querySelectorAll('#partnerAssignModal [data-partner-option]').forEach(btn => {
+        const opt = btn.getAttribute('data-partner-option') || '';
+        const active = (opt === partnerAssignSelected);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+    };
+
+    window.savePartnerAssign = async function() {
+      if (window.appMode !== 'admin') return;
+      const id = partnerAssignTargetId;
+      if (!id) return;
+      const c = window.contractPool[id];
+      if (!c) return;
+      let val = '';
+      if (partnerAssignSelected === '__custom') {
+        val = String(document.getElementById('partnerAssignCustomInput')?.value || '').trim().slice(0, 20);
+        if (!val) {
+          showToast('직접 입력할 파트너 이름을 입력해 주세요.', 'warning');
+          return;
+        }
+      } else {
+        val = partnerAssignSelected || '';
+      }
+      const prev = window.mdGetPartnerName(c);
+      if (val === prev) {
+        window.closePartnerAssignModal();
+        showToast('변경된 내용이 없습니다.', 'info');
+        return;
+      }
+      c.partner = val;
+      if (window.currentContract && window.currentContract.id === id) {
+        window.currentContract.partner = val;
+      }
+      window.closePartnerAssignModal();
+      renderDashboardTable();
+      const ok = await window.saveContractToCloud(c, true);
+      const nm = escapeHtml(c.clientName || c.id);
+      if (ok === false) {
+        showToast(`${nm} 건 동행 파트너가 화면에는 반영됐지만 클라우드 저장에 실패했습니다. 네트워크 확인 후 다시 시도해 주세요.`, 'warning');
+      } else {
+        showToast(`${nm} 건 동행 파트너를 [${escapeHtml(val || '미설정')}]으로 저장했습니다.`, 'success');
+      }
+    };
+
+    // ════════════════════════════════════════════════════════════════════
+    // 월별 시트 · 일자순 일정 엑셀(.xlsx) 다운로드 (관리자 전용 · ExcelJS)
+    // ════════════════════════════════════════════════════════════════════
+    const MD_XL_COLORS = {
+      '강대리': { fill: 'FFFEF3C7', font: 'FF92400E', cal: 'FFFBD75B' },
+      '이천': { fill: 'FFDCFCE7', font: 'FF166534', cal: 'FF51B749' },
+      '입주민': { fill: 'FFF3E8FF', font: 'FF6B21A8', cal: 'FFDBADFF' },
+      '양측': { fill: 'FFDBEAFE', font: 'FF1E40AF', cal: 'FF5484ED' },
+      '한측': { fill: 'FFFEE2E2', font: 'FF991B1B', cal: 'FFDC2127' },
+      'custom': { fill: 'FFF1F5F9', font: 'FF334155', cal: 'FF94A3B8' }
+    };
+    window.MD_XL_COLORS = MD_XL_COLORS;
+    const MD_XL_HEADER_FILL = 'FF1E293B';
+    const MD_XL_HEADER_FONT = 'FFFFFFFF';
+    const MD_XL_THIN = { style: 'thin', color: { argb: 'FFE2E8F0' } };
+    const MD_XL_BORDER_ALL = { top: MD_XL_THIN, left: MD_XL_THIN, bottom: MD_XL_THIN, right: MD_XL_THIN };
+    const MD_XL_PARTNER_LIST = '"미설정,강대리,이천,입주민,한측"';
+    window.MD_XL_PARTNER_LIST = MD_XL_PARTNER_LIST;
+    const MD_SCHEDULE_COLUMNS = [
+      { header: '일자', key: 'date', width: 12 },
+      { header: '요일', key: 'weekday', width: 6 },
+      { header: '예식 시각', key: 'time', width: 9 },
+      { header: '도착 시각', key: 'arrive', width: 9 },
+      { header: '예식장 / 홀', key: 'hall', width: 30 },
+      { header: '신랑 / 신부 (예약자)', key: 'couple', width: 24 },
+      { header: '구분', key: 'side', width: 11 },
+      { header: '담당 측', key: 'sideDetail', width: 14 },
+      { header: '동행 파트너', key: 'partner', width: 14 },
+      { header: '계약 상태', key: 'status', width: 12 },
+      { header: '예약자 연락처', key: 'phone', width: 15 },
+      { header: '인계자 / 연락처', key: 'receiver', width: 26 },
+      { header: '총액', key: 'feeTotal', width: 12 },
+      { header: '계약금', key: 'deposit', width: 12 },
+      { header: '계약금 입금', key: 'depositPaid', width: 11 },
+      { header: '잔금', key: 'balance', width: 12 },
+      { header: '잔금 입금', key: 'balancePaid', width: 11 },
+      { header: '컨셉·지급방식·특약', key: 'notes', width: 44 },
+      { header: '예식장 주소', key: 'address', width: 34 },
+      { header: '계약번호', key: 'id', width: 16 }
+    ];
+    window.MD_SCHEDULE_COLUMNS = MD_SCHEDULE_COLUMNS;
+    const MD_SUMMARY_HEADERS = ['연-월', '총 건수', '양측(4인)', '한측(2인)', '강대리', '이천', '입주민', '미배정(양측)', '총액', '계약금', '잔금'];
+    window.MD_SUMMARY_HEADERS = MD_SUMMARY_HEADERS;
+
+    function mdTruthyFlag(v) { return v === true || v === 'true'; }
+
+    window.mdNormalizeTimeStr = function(raw) {
+      const s = String(raw == null ? '' : raw).trim();
+      const m = s.match(/^(\d{1,2})\s*[:시]\s*(\d{1,2})/);
+      if (!m) return '';
+      const h = parseInt(m[1], 10);
+      const mi = parseInt(m[2], 10);
+      if (!(h >= 0 && h <= 23 && mi >= 0 && mi <= 59)) return '';
+      return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');
+    };
+
+    // 도착 시각: 계약에 도착 시각(arriveTime)이 있으면 우선, 없으면 예식 시각 - 90분 자동 계산
+    window.mdCalcArriveTime = function(c) {
+      const at = window.mdNormalizeTimeStr(c && c.arriveTime);
+      if (at) return at;
+      const wt = window.mdNormalizeTimeStr(c && c.weddingTime);
+      if (!wt) return '';
+      const parts = wt.split(':');
+      let total = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10) - 90;
+      if (total < 0) total += 24 * 60;
+      return String(Math.floor(total / 60)).padStart(2, '0') + ':' + String(total % 60).padStart(2, '0');
+    };
+
+    window.mdWeekdayKr = function(dateStr) {
+      const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (!m) return '';
+      const d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+      return ['일', '월', '화', '수', '목', '금', '토'][d.getDay()] || '';
+    };
+
+    window.mdFeeParts = function(c) {
+      const feeTotal = Number(c && c.feeTotal) || 0;
+      const rawDeposit = (c && c.depositAmount !== undefined && c.depositAmount !== '' && !isNaN(Number(c.depositAmount)))
+        ? Number(c.depositAmount)
+        : FIXED_DEPOSIT_AMOUNT;
+      const deposit = Math.min(feeTotal, Math.max(0, rawDeposit));
+      const balance = Math.max(0, feeTotal - deposit);
+      return { feeTotal: feeTotal, deposit: deposit, balance: balance };
+    };
+
+    window.mdScheduleStatus = function(c) {
+      if (mdTruthyFlag(c && c.clientSigned)) return '체결완료';
+      if (mdTruthyFlag(c && c.resignRequested)) return '재서명 대기';
+      try {
+        if (typeof isContractExpired === 'function' && isContractExpired(c)) return '기한만료(연장가능)';
+      } catch (e) {}
+      return '서명대기';
+    };
+
+    window.mdScheduleRowValues = function(c) {
+      const side = window.mdGetSideCategory(c);
+      const parts = window.mdFeeParts(c);
+      const pName = window.mdGetPartnerName(c);
+      const pKey = window.mdGetPartnerKey(c);
+      const partnerCell = pName ? pName : (pKey === '한측' ? '한측' : '미설정');
+      const groom = String((c && c.groomName) || '').trim() || '-';
+      const bride = String((c && c.brideName) || '').trim() || '-';
+      const client = String((c && c.clientName) || '').trim() || '-';
+      const receiverName = String((c && c.receiverName) || '').trim();
+      const receiverPhone = String((c && c.receiverPhone) || '').trim();
+      const noteParts = [];
+      const concept = String((c && c.serviceConcept) || '').trim();
+      if (concept) noteParts.push('컨셉 ' + concept);
+      const money = String((c && c.moneyProcess) || '').trim();
+      if (money) noteParts.push('지급 ' + money);
+      const special = String((c && c.specialNotes) || '').trim();
+      if (special) noteParts.push('특약 ' + special);
+      const status = window.mdScheduleStatus(c);
+      return {
+        date: String((c && c.weddingDate) || '').trim(),
+        weekday: window.mdWeekdayKr(c && c.weddingDate),
+        time: window.mdNormalizeTimeStr(c && c.weddingTime) || String((c && c.weddingTime) || '').trim() || '미정',
+        arrive: window.mdCalcArriveTime(c) || '-',
+        hall: String((c && c.weddingHall) || '').trim() || '-',
+        couple: `${groom} / ${bride} (${client})`,
+        side: side === '한측' ? '한측(2인)' : '양측(4인)',
+        sideDetail: String((c && c.serviceSide) || '').trim() || '-',
+        partnerCell: partnerCell,
+        partnerKey: pKey,
+        status: status,
+        signed: status === '체결완료',
+        phone: String((c && c.clientPhone) || '').trim() || '-',
+        receiver: (receiverName || receiverPhone) ? `${receiverName || '-'} / ${receiverPhone || '-'}` : '-',
+        feeTotal: parts.feeTotal,
+        deposit: parts.deposit,
+        depositPaid: mdTruthyFlag(c && c.depositPaid) ? '입금완료' : '미입금',
+        balance: parts.balance,
+        balancePaid: mdTruthyFlag(c && c.balancePaid) ? '입금완료' : '미입금',
+        notes: noteParts.join(' · ') || '-',
+        address: String((c && c.weddingAddress) || '').trim() || '-',
+        id: String((c && c.id) || '').trim()
+      };
+    };
+
+    window.mdScheduleExcelFileName = function() {
+      const d = new Date();
+      return '메리담_예식일정_' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.xlsx';
+    };
+
+    window.mdGetScheduleYears = function() {
+      const years = {};
+      Object.values(window.contractPool || {}).forEach(c => {
+        if (!c || c._deleted === true || c._deleted === 'true') return;
+        const m = String(c.weddingDate || '').trim().match(/^(\d{4})-\d{2}-\d{2}$/);
+        if (m) years[m[1]] = true;
+      });
+      return Object.keys(years).sort();
+    };
+
+    // 옵션(기간/포함 범위)에 맞는 계약을 예식일+예식시각 오름차순으로 모은다.
+    window.mdCollectScheduleContracts = function(opts) {
+      const period = (opts && opts.period) ? String(opts.period) : 'all';
+      const scope = (opts && opts.scope) ? String(opts.scope) : 'signed';
+      const list = Object.values(window.contractPool || {}).filter(c => {
+        if (!c || c._deleted === true || c._deleted === 'true') return false;
+        if (scope === 'signed' && !mdTruthyFlag(c.clientSigned)) return false;
+        const d = String(c.weddingDate || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+        if (period !== 'all' && d.slice(0, 4) !== period) return false;
+        return true;
+      });
+      list.sort((a, b) => {
+        const ka = String(a.weddingDate || '').trim() + ' ' + (window.mdNormalizeTimeStr(a.weddingTime) || '99:99');
+        const kb = String(b.weddingDate || '').trim() + ' ' + (window.mdNormalizeTimeStr(b.weddingTime) || '99:99');
+        return ka.localeCompare(kb) || String(a.id || '').localeCompare(String(b.id || ''));
+      });
+      return list;
+    };
+
+    window.openScheduleExcelModal = function() {
+      if (window.appMode !== 'admin') return;
+      const sel = document.getElementById('scheduleExcelPeriod');
+      if (sel) {
+        sel.innerHTML = '';
+        const optAll = document.createElement('option');
+        optAll.value = 'all';
+        optAll.textContent = '전체';
+        sel.appendChild(optAll);
+        window.mdGetScheduleYears().forEach(y => {
+          const o = document.createElement('option');
+          o.value = y;
+          o.textContent = y + '년';
+          sel.appendChild(o);
+        });
+        sel.value = 'all';
+      }
+      const signedRadio = document.querySelector('input[name="scheduleExcelScope"][value="signed"]');
+      if (signedRadio) signedRadio.checked = true;
+      const btn = document.getElementById('btnScheduleExcelDownload');
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-file-arrow-down"></i> 엑셀 다운로드';
+      }
+      window.updateScheduleExcelPreview();
+      document.getElementById('scheduleExcelModal')?.classList.remove('hidden');
+    };
+
+    window.closeScheduleExcelModal = function() {
+      document.getElementById('scheduleExcelModal')?.classList.add('hidden');
+    };
+
+    window.updateScheduleExcelPreview = function() {
+      const period = document.getElementById('scheduleExcelPeriod')?.value || 'all';
+      const scopeEl = document.querySelector('input[name="scheduleExcelScope"]:checked');
+      const scope = scopeEl ? scopeEl.value : 'signed';
+      const rows = window.mdCollectScheduleContracts({ period: period, scope: scope });
+      const months = {};
+      let signed = 0;
+      rows.forEach(r => {
+        months[String(r.weddingDate).slice(0, 7)] = true;
+        if (mdTruthyFlag(r.clientSigned)) signed++;
+      });
+      const monthCount = Object.keys(months).length;
+      const el = document.getElementById('scheduleExcelPreview');
+      if (el) {
+        el.textContent = `선택 조건에 맞는 예식 ${rows.length}건 (체결 ${signed}건 · 서명대기 ${rows.length - signed}건) · 월별 시트 ${monthCount}개`;
+      }
+    };
+
+    function mdXlColLetter(n) {
+      let s = '';
+      while (n > 0) {
+        const m = (n - 1) % 26;
+        s = String.fromCharCode(65 + m) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    function mdXlFill(argb) {
+      return { type: 'pattern', pattern: 'solid', fgColor: { argb: argb } };
+    }
+
+    // 일별/월별 시트 공통: 헤더 고정·자동필터·동행 파트너 5색+드롭다운·금액 SUM 합계·가로 인쇄 맞춤
+    function mdFillScheduleSheet(ws, list) {
+      ws.columns = MD_SCHEDULE_COLUMNS.map(col => ({ header: col.header, key: col.key, width: col.width }));
+      let feeSum = 0, depSum = 0, balSum = 0;
+      list.forEach(c => {
+        const v = window.mdScheduleRowValues(c);
+        ws.addRow({
+          date: v.date, weekday: v.weekday, time: v.time, arrive: v.arrive, hall: v.hall,
+          couple: v.couple, side: v.side, sideDetail: v.sideDetail, partner: v.partnerCell,
+          status: v.status, phone: v.phone, receiver: v.receiver, feeTotal: v.feeTotal,
+          deposit: v.deposit, depositPaid: v.depositPaid, balance: v.balance,
+          balancePaid: v.balancePaid, notes: v.notes, address: v.address, id: v.id
+        });
+        feeSum += v.feeTotal;
+        depSum += v.deposit;
+        balSum += v.balance;
+      });
+
+      // 헤더 행: 굵게 · 진한 네이비/슬레이트 배경 · 흰 글씨
+      const headerRow = ws.getRow(1);
+      headerRow.height = 30;
+      for (let col = 1; col <= MD_SCHEDULE_COLUMNS.length; col++) {
+        const cell = headerRow.getCell(col);
+        cell.font = { bold: true, size: 10, color: { argb: MD_XL_HEADER_FONT } };
+        cell.fill = mdXlFill(MD_XL_HEADER_FILL);
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = MD_XL_BORDER_ALL;
+      }
+
+      const centerCols = { 1: 1, 2: 1, 3: 1, 4: 1, 7: 1, 8: 1, 9: 1, 10: 1, 15: 1, 17: 1, 20: 1 };
+      const moneyCols = { 13: 1, 14: 1, 16: 1 };
+      const wrapCols = { 5: 1, 6: 1, 12: 1, 18: 1, 19: 1 };
+
+      list.forEach((c, idx) => {
+        const rIdx = idx + 2;
+        const row = ws.getRow(rIdx);
+        const pKey = window.mdGetPartnerKey(c);
+        const pal = MD_XL_COLORS[pKey] || MD_XL_COLORS['custom'];
+        const status = window.mdScheduleStatus(c);
+        for (let col = 1; col <= MD_SCHEDULE_COLUMNS.length; col++) {
+          const cell = row.getCell(col);
+          cell.border = MD_XL_BORDER_ALL;
+          cell.font = { size: 10, color: { argb: 'FF0F172A' } };
+          cell.alignment = {
+            vertical: 'middle',
+            horizontal: centerCols[col] ? 'center' : (moneyCols[col] ? 'right' : 'left'),
+            wrapText: !!wrapCols[col]
+          };
+          if (moneyCols[col]) cell.numFmt = '#,##0';
+        }
+        // 동행 파트너 열(9열): 5색 연한 배경 + 진한 글씨
+        const pCell = row.getCell(9);
+        pCell.fill = mdXlFill(pal.fill);
+        pCell.font = { size: 10, bold: true, color: { argb: pal.font } };
+        // 계약 상태 열(10열)
+        const stCell = row.getCell(10);
+        stCell.font = { size: 10, bold: true, color: { argb: status === '체결완료' ? 'FF166534' : 'FFB45309' } };
+      });
+
+      const lastDataRow = list.length + 1;
+
+      // 동행 파트너 드롭다운(데이터 유효성 검사) — 엑셀에서도 나중에 수정 가능
+      if (list.length > 0) {
+        ws.dataValidations.add(`I2:I${lastDataRow}`, {
+          type: 'list',
+          allowBlank: true,
+          formulae: [MD_XL_PARTNER_LIST],
+          showInputMessage: true,
+          promptTitle: '동행 파트너',
+          prompt: '미설정 / 강대리 / 이천 / 입주민 / 한측 중에서 선택하세요.',
+          showErrorMessage: true,
+          errorStyle: 'warning',
+          errorTitle: '동행 파트너',
+          error: '드롭다운 목록(미설정, 강대리, 이천, 입주민, 한측)에서 선택하세요.'
+        });
+      }
+
+      // 하단 합계 행 (금액 열 SUM 수식)
+      const totalRowIdx = lastDataRow + 1;
+      const totalRow = ws.getRow(totalRowIdx);
+      for (let col = 1; col <= MD_SCHEDULE_COLUMNS.length; col++) {
+        const cell = totalRow.getCell(col);
+        cell.fill = mdXlFill('FFE2E8F0');
+        cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+        cell.border = { top: { style: 'medium', color: { argb: 'FF64748B' } }, left: MD_XL_THIN, bottom: MD_XL_THIN, right: MD_XL_THIN };
+      }
+      totalRow.getCell(1).value = '합계';
+      totalRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'center' };
+      totalRow.getCell(6).value = `총 ${list.length}건`;
+      totalRow.getCell(6).alignment = { vertical: 'middle', horizontal: 'center' };
+      [[13, 'M', feeSum], [14, 'N', depSum], [16, 'P', balSum]].forEach(def => {
+        const cell = totalRow.getCell(def[0]);
+        cell.value = { formula: `SUM(${def[1]}2:${def[1]}${lastDataRow})`, result: def[2] };
+        cell.numFmt = '#,##0';
+        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+      });
+
+      // 틀 고정(row 1) · 자동 필터 · 인쇄 가로 맞춤
+      ws.views = [{ state: 'frozen', ySplit: 1 }];
+      ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(1, lastDataRow), column: MD_SCHEDULE_COLUMNS.length } };
+      ws.pageSetup = {
+        orientation: 'landscape',
+        fitToPage: true,
+        fitToWidth: 1,
+        fitToHeight: 0,
+        paperSize: 9,
+        horizontalCentered: true,
+        printTitlesRow: '1:1',
+        margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+      };
+      try { ws.properties.tabColor = { argb: MD_XL_HEADER_FILL }; } catch (e) {}
+    }
+
+    window.mdBuildScheduleWorkbook = async function(rows, opts) {
+      const ExcelJS = window.ExcelJS;
+      if (!ExcelJS || typeof ExcelJS.Workbook !== 'function') throw new Error('ExcelJS is not available');
+      const period = (opts && opts.period) ? String(opts.period) : 'all';
+      const scope = (opts && opts.scope) ? String(opts.scope) : 'signed';
+      const periodLabel = period === 'all' ? '전체 기간' : (period + '년');
+      const scopeLabel = scope === 'signed' ? '서명완료만' : '서명대기 포함';
+      const dNow = new Date();
+      const todayStr = dNow.getFullYear() + '-' + String(dNow.getMonth() + 1).padStart(2, '0') + '-' + String(dNow.getDate()).padStart(2, '0');
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = '메리담(MerryDam)';
+      wb.created = new Date();
+
+      // 월별 그룹 (예식 있는 월만, 오름차순)
+      const monthGroups = {};
+      rows.forEach(c => {
+        const mk = String(c.weddingDate || '').trim().slice(0, 7);
+        if (!mk) return;
+        if (!monthGroups[mk]) monthGroups[mk] = [];
+        monthGroups[mk].push(c);
+      });
+      const monthKeys = Object.keys(monthGroups).sort();
+
+      // ── 1) 전체 요약 ────────────────────────────────────────────────
+      const wsSummary = wb.addWorksheet('전체 요약');
+      wsSummary.columns = [{ width: 12 }, { width: 14 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 11 }, { width: 13 }, { width: 14 }, { width: 14 }, { width: 14 }];
+      const SUMCOLS = MD_SUMMARY_HEADERS.length;
+
+      wsSummary.mergeCells(1, 1, 1, SUMCOLS);
+      const titleCell = wsSummary.getCell(1, 1);
+      titleCell.value = '메리담 예식 일정 요약';
+      titleCell.font = { bold: true, size: 16, color: { argb: 'FFFFFFFF' } };
+      titleCell.fill = mdXlFill(MD_XL_HEADER_FILL);
+      titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      wsSummary.getRow(1).height = 30;
+
+      wsSummary.mergeCells(2, 1, 2, SUMCOLS);
+      const subCell = wsSummary.getCell(2, 1);
+      subCell.value = `기준: ${periodLabel} · ${scopeLabel} · 총 ${rows.length}건 · 생성일 ${todayStr}`;
+      subCell.font = { size: 10, color: { argb: 'FF475569' } };
+      subCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      wsSummary.getRow(2).height = 20;
+
+      for (let col = 1; col <= SUMCOLS; col++) {
+        const cell = wsSummary.getCell(4, col);
+        cell.value = MD_SUMMARY_HEADERS[col - 1];
+        cell.font = { bold: true, size: 10, color: { argb: 'FFFFFFFF' } };
+        cell.fill = mdXlFill('FF334155');
+        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        cell.border = MD_XL_BORDER_ALL;
+      }
+      wsSummary.getRow(4).height = 24;
+
+      let sr = 5;
+      const monthAgg = [];
+      monthKeys.forEach(mk => {
+        const items = monthGroups[mk];
+        const agg = { key: mk, total: items.length, both: 0, one: 0, kang: 0, lee: 0, ipju: 0, unassignedBoth: 0, fee: 0, deposit: 0, balance: 0 };
+        items.forEach(c => {
+          const side = window.mdGetSideCategory(c);
+          if (side === '한측') agg.one++; else agg.both++;
+          const pName = window.mdGetPartnerName(c);
+          if (pName === '강대리') agg.kang++;
+          else if (pName === '이천') agg.lee++;
+          else if (pName === '입주민') agg.ipju++;
+          else if (!pName && side === '양측') agg.unassignedBoth++;
+          const parts = window.mdFeeParts(c);
+          agg.fee += parts.feeTotal;
+          agg.deposit += parts.deposit;
+          agg.balance += parts.balance;
+        });
+        monthAgg.push(agg);
+        const vals = [mk, agg.total, agg.both, agg.one, agg.kang, agg.lee, agg.ipju, agg.unassignedBoth, agg.fee, agg.deposit, agg.balance];
+        for (let col = 1; col <= SUMCOLS; col++) {
+          const cell = wsSummary.getCell(sr, col);
+          cell.value = vals[col - 1];
+          cell.border = MD_XL_BORDER_ALL;
+          cell.font = { size: 10, bold: col === 1, color: { argb: 'FF0F172A' } };
+          cell.alignment = { vertical: 'middle', horizontal: col >= 9 ? 'right' : 'center' };
+          if (col >= 9) cell.numFmt = '#,##0';
+        }
+        wsSummary.getRow(sr).height = 20;
+        sr++;
+      });
+
+      const sumStartRow = 5;
+      const sumEndRow = sr - 1;
+      const totalAgg = monthAgg.reduce((acc, a) => {
+        acc.total += a.total; acc.both += a.both; acc.one += a.one; acc.kang += a.kang; acc.lee += a.lee; acc.ipju += a.ipju;
+        acc.unassignedBoth += a.unassignedBoth; acc.fee += a.fee; acc.deposit += a.deposit; acc.balance += a.balance;
+        return acc;
+      }, { total: 0, both: 0, one: 0, kang: 0, lee: 0, ipju: 0, unassignedBoth: 0, fee: 0, deposit: 0, balance: 0 });
+      const totalValues = ['합계', totalAgg.total, totalAgg.both, totalAgg.one, totalAgg.kang, totalAgg.lee, totalAgg.ipju, totalAgg.unassignedBoth, totalAgg.fee, totalAgg.deposit, totalAgg.balance];
+      for (let col = 1; col <= SUMCOLS; col++) {
+        const cell = wsSummary.getCell(sr, col);
+        cell.fill = mdXlFill('FFE2E8F0');
+        cell.font = { bold: true, size: 10, color: { argb: 'FF0F172A' } };
+        cell.border = { top: { style: 'medium', color: { argb: 'FF64748B' } }, left: MD_XL_THIN, bottom: MD_XL_THIN, right: MD_XL_THIN };
+        cell.alignment = { vertical: 'middle', horizontal: col >= 9 ? 'right' : 'center' };
+        if (col === 1) {
+          cell.value = totalValues[0];
+        } else if (sumEndRow >= sumStartRow) {
+          const letter = mdXlColLetter(col);
+          cell.value = { formula: `SUM(${letter}${sumStartRow}:${letter}${sumEndRow})`, result: totalValues[col - 1] };
+        } else {
+          cell.value = totalValues[col - 1];
+        }
+        if (col >= 9) cell.numFmt = '#,##0';
+      }
+      wsSummary.getRow(sr).height = 22;
+      const summaryTotalRowIdx = sr;
+
+      // 5색 범례 박스 (구글 캘린더와 동일 색상)
+      let lr = summaryTotalRowIdx + 2;
+      wsSummary.mergeCells(lr, 1, lr, SUMCOLS);
+      const legendTitle = wsSummary.getCell(lr, 1);
+      legendTitle.value = '색상 범례 — 구글 캘린더와 동일 색상 (동행 파트너 열 배경·글씨·캘린더 색)';
+      legendTitle.font = { bold: true, size: 11, color: { argb: 'FF0F172A' } };
+      legendTitle.fill = mdXlFill('FFE2E8F0');
+      legendTitle.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+      for (let col = 1; col <= SUMCOLS; col++) wsSummary.getCell(lr, col).border = MD_XL_BORDER_ALL;
+      wsSummary.getRow(lr).height = 22;
+      const legendItems = [
+        { key: '강대리', label: '강대리', desc: '강대리 · 캘린더 #FBD75B · 셀 배경 #FEF3C7 · 글씨 #92400E' },
+        { key: '이천', label: '이천', desc: '이천 · 캘린더 #51B749 · 셀 배경 #DCFCE7 · 글씨 #166534' },
+        { key: '입주민', label: '입주민', desc: '입주민 · 캘린더 #DBADFF · 셀 배경 #F3E8FF · 글씨 #6B21A8' },
+        { key: '양측', label: '미배정 (양측)', desc: '양측(4인 2조) 미배정 · 캘린더 #5484ED · 셀 배경 #DBEAFE · 글씨 #1E40AF' },
+        { key: '한측', label: '한측 (2인 1조)', desc: '한측(신랑측/신부측 2인 1조) · 캘린더 #DC2127 · 셀 배경 #FEE2E2 · 글씨 #991B1B' }
+      ];
+      legendItems.forEach(item => {
+        lr++;
+        const pal = MD_XL_COLORS[item.key];
+        const sw = wsSummary.getCell(lr, 1);
+        sw.fill = mdXlFill(pal.cal);
+        sw.alignment = { vertical: 'middle', horizontal: 'center' };
+        const lb = wsSummary.getCell(lr, 2);
+        lb.value = item.label;
+        lb.fill = mdXlFill(pal.fill);
+        lb.font = { bold: true, size: 10, color: { argb: pal.font } };
+        lb.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        wsSummary.mergeCells(lr, 3, lr, SUMCOLS);
+        const dc = wsSummary.getCell(lr, 3);
+        dc.value = item.desc;
+        dc.font = { size: 10, color: { argb: 'FF334155' } };
+        dc.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+        for (let col = 1; col <= SUMCOLS; col++) wsSummary.getCell(lr, col).border = MD_XL_BORDER_ALL;
+        wsSummary.getRow(lr).height = 22;
+      });
+
+      // ── 2) 전체 일정 (기간 내 전체 예식 · 예식일+예식시각 오름차순) ────
+      const wsAll = wb.addWorksheet('전체 일정');
+      mdFillScheduleSheet(wsAll, rows);
+
+      // ── 3) 월별 시트 (예식이 있는 월 자동 생성, 오름차순) ─────────────
+      monthKeys.forEach(mk => {
+        const wsMonth = wb.addWorksheet(mk);
+        mdFillScheduleSheet(wsMonth, monthGroups[mk]);
+      });
+
+      return wb;
+    };
+
+    window.downloadScheduleExcel = async function() {
+      if (window.appMode !== 'admin') return;
+      const period = document.getElementById('scheduleExcelPeriod')?.value || 'all';
+      const scopeEl = document.querySelector('input[name="scheduleExcelScope"]:checked');
+      const scope = scopeEl ? scopeEl.value : 'signed';
+      const rows = window.mdCollectScheduleContracts({ period: period, scope: scope });
+      if (!rows.length) {
+        showToast('선택한 조건에 맞는 예식 일정이 없습니다.', 'warning');
+        return;
+      }
+      if (!window.ExcelJS || typeof window.ExcelJS.Workbook !== 'function') {
+        showToast('엑셀 생성 라이브러리(ExcelJS)를 아직 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.', 'warning');
+        return;
+      }
+      const btn = document.getElementById('btnScheduleExcelDownload');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 엑셀 생성 중…';
+      }
+      try {
+        const wb = await window.mdBuildScheduleWorkbook(rows, { period: period, scope: scope });
+        const buf = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = URL.createObjectURL(blob);
+        const fileName = window.mdScheduleExcelFileName();
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 10000);
+        window.closeScheduleExcelModal();
+        showToast(`${escapeHtml(String(rows.length))}건의 예식 일정을 엑셀(.xlsx)로 다운로드했습니다. (${escapeHtml(fileName)})`, 'success');
+      } catch (e) {
+        console.warn('Schedule Excel export error:', e);
+        showToast('엑셀 파일을 만드는 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 'warning');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i class="fa-solid fa-file-arrow-down"></i> 엑셀 다운로드';
+        }
+      }
+    };
+
+    // 관리자 전용 모달(동행 파트너 지정·일정 엑셀) Escape 닫기
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      const pm = document.getElementById('partnerAssignModal');
+      if (pm && !pm.classList.contains('hidden')) {
+        window.closePartnerAssignModal();
+      }
+      const xm = document.getElementById('scheduleExcelModal');
+      if (xm && !xm.classList.contains('hidden')) {
+        window.closeScheduleExcelModal();
+      }
+    });
 
     window.createNewContractDraft = async function() {
       const newContract = createBlankContract();
