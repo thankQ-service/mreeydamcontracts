@@ -3140,6 +3140,11 @@
       if (!db || isListening) return;
       isListening = true;
 
+      // 표준 컬렉션에서 이미 받은 문서 ID 추적.
+      // 레거시 컬렉션 스냅샷이 늦게 도착해도 표준 문서(partner·buddySettledRefIds·depositPaid 등)를
+      // 레거시 구버전으로 덮어쓰거나, 레거시 구버전으로 표준 문서를 자동 마이그레이션하지 않도록 한다.
+      const standardDocIds = new Set();
+
       const handleSnapshot = (snapshot, isLegacy = false) => {
         window.contractPool = window.contractPool || {};
         snapshot.docChanges().forEach((change) => {
@@ -3154,21 +3159,33 @@
 
           if (change.type === "added" || change.type === "modified") {
             delete data._adminKey;
-            window.contractPool[id] = Object.assign(window.contractPool[id] || {}, data);
+            if (!isLegacy) standardDocIds.add(id);
+            const standardWins = isLegacy && standardDocIds.has(id);
+            if (standardWins) {
+              // 표준 컬렉션 문서가 이미 있으면 standard 필드를 우선한다 (레거시 구버전이 partner 등을 덮어쓰지 않음)
+              window.contractPool[id] = Object.assign({}, data, window.contractPool[id] || {});
+            } else {
+              window.contractPool[id] = Object.assign(window.contractPool[id] || {}, data);
+            }
             try {
               localStorage.setItem('MD_CONTRACT_' + id, JSON.stringify(window.contractPool[id]));
             } catch(e) {}
 
-            if (isLegacy && data && id && window.appMode === 'admin') {
+            // 자동 마이그레이션: 표준 컬렉션에 아직 없는 레거시 문서만, 기존 필드를 절대 지우지 않도록 merge:true로 올린다.
+            if (isLegacy && data && id && window.appMode === 'admin' && !standardDocIds.has(id)) {
               const migData = sanitizeForFirestore(data);
               migData._adminKey = FIRESTORE_WRITE_KEY;
-              setDoc(getStandardDocRef(id), migData).catch(() => {});
+              setDoc(getStandardDocRef(id), migData, { merge: true }).catch(() => {});
             }
 
             if (window.currentContract && window.currentContract.id === id) {
               // 고객이 서명 패드에 임시 서명해둔 상태라면 임시 서명을 보존하면서 병합
               const tempSig = window.pendingClientSignature;
-              window.currentContract = Object.assign({}, window.currentContract, data);
+              if (standardWins) {
+                window.currentContract = Object.assign({}, data, window.currentContract);
+              } else {
+                window.currentContract = Object.assign({}, window.currentContract, data);
+              }
               if (tempSig && !window.currentContract.clientSigned) {
                 window.currentContract.clientSignDataUrl = tempSig.dataUrl;
                 window.currentContract.clientSignDate = tempSig.dateStr;
