@@ -505,7 +505,7 @@
         margin: 0 !important;
         padding: 0 !important;
       }
-      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddyCodePickerModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
+      #interactiveAppView, #adminPassModal, #linkModal, #sigModal, #toastContainer, #clientSubmitConfirmModal, #clientSubmitSuccessModal, #deleteConfirmModal, #depositEditModal, #buddyManualEditModal, #buddyCodePickerModal, #buddySettleModal, #buddySection, #partnerMemoModal, #clientShieldOverlay, #completedViewBanner, #depositRequiredModal, #clientStatusSummaryCard, #clientReviewEventCard, body > header {
         display: none !important;
       }
       #printOfficialDoc {
@@ -1130,6 +1130,7 @@
           <span class="text-[11px] sm:text-xs font-bold text-emerald-700 block">추천 인정 누적</span>
           <span id="buddyStatRefCount" class="text-xl sm:text-2xl font-black text-emerald-700 mt-1 block">0회</span>
           <span id="buddyStatTopReferrer" class="text-[10.5px] text-slate-500 mt-0.5 block truncate">최다 추천: -</span>
+          <span id="buddyStatUnsettled" class="text-[10.5px] font-medium text-slate-500 mt-1 block truncate">미정산 페이백 0건 · 0원</span>
         </div>
         <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-purple-200 bg-purple-50/40 shadow-xs">
           <span class="text-[11px] sm:text-xs font-bold text-rose-700 block">총 짝꿍 할인·혜택</span>
@@ -1246,7 +1247,7 @@
             <button type="button" id="buddyFilterUsed" onclick="setBuddyFilter('used')" class="px-3 py-1.5 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">코드 사용 고객</button>
             <button type="button" id="buddyFilterReferred" onclick="setBuddyFilter('referred')" class="px-3 py-1.5 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">추천 실적 보유</button>
             <button type="button" id="buddyFilterManual" onclick="setBuddyFilter('manual')" class="px-3 py-1.5 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">수기 등록 코드</button>
-            <button type="button" id="buddyFilterPending" onclick="setBuddyFilter('pending')" class="px-3 py-1.5 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">추천 정산 대기</button>
+            <button type="button" id="buddyFilterPending" onclick="setBuddyFilter('pending')" class="px-3 py-1.5 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">정산 필요 (0)</button>
           </div>
         </div>
 
@@ -2687,6 +2688,25 @@
     </div>
   </div>
 
+  <!-- 관리자 전용 짝꿍코드 건별 정산 모달 (고객 화면·인쇄 비노출) -->
+  <div id="buddySettleModal" class="hidden admin-only fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if (event.target === this) closeBuddySettleModal()">
+    <div class="bg-white w-full sm:max-w-lg max-h-[90vh] sm:max-h-[85vh] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-purple-100 flex flex-col overflow-hidden">
+      <div class="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b border-slate-100 shrink-0">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-black text-slate-900 flex items-center gap-1.5">
+            <i class="fa-solid fa-money-bill-transfer text-purple-600"></i>
+            <span>짝꿍코드 건별 정산</span>
+          </h3>
+          <p id="buddySettleTarget" class="text-[11px] text-slate-500 font-semibold mt-0.5 truncate">-</p>
+        </div>
+        <button type="button" onclick="closeBuddySettleModal()" aria-label="닫기" class="shrink-0 w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-sm"></i>
+        </button>
+      </div>
+      <div id="buddySettleBody" class="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4 text-xs overscroll-contain"></div>
+    </div>
+  </div>
+
   <!-- 관리자 전용 짝꿍코드 목록 선택 모달 (모바일 바텀시트형 · 고객 화면 비노출) -->
   <div id="buddyCodePickerModal" class="hidden admin-only fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if (event.target === this) closeBuddyCodePicker()">
     <div class="bg-white w-full sm:max-w-md max-h-[88vh] sm:max-h-[80vh] rounded-t-2xl sm:rounded-2xl shadow-2xl border border-purple-100 flex flex-col overflow-hidden">
@@ -2897,16 +2917,28 @@
     }
 
     function sanitizeForFirestore(obj) {
+      // 배열(짝꿍 정산 추천 ID 목록·정산 이력 등)과 중첩 객체는 Firestore 타입 그대로 보존한다.
+      const sanitizeValue = (v) => {
+        if (v === undefined || v === null) return "";
+        if (Array.isArray(v)) return v.map(item => sanitizeValue(item));
+        if (typeof v === "object") {
+          const nested = {};
+          for (const [k, val] of Object.entries(v)) {
+            if (val === undefined) continue;
+            nested[k] = sanitizeValue(val);
+          }
+          return nested;
+        }
+        if (typeof v === "number") return isNaN(v) ? 0 : v;
+        if (typeof v === "boolean") return v;
+        return String(v);
+      };
       const clean = {};
       for (const [k, v] of Object.entries(obj)) {
         if (v === undefined || v === null) {
           clean[k] = "";
-        } else if (typeof v === "number") {
-          clean[k] = isNaN(v) ? 0 : v;
-        } else if (typeof v === "boolean") {
-          clean[k] = v;
         } else {
-          clean[k] = String(v);
+          clean[k] = sanitizeValue(v);
         }
       }
       return clean;
@@ -3591,6 +3623,8 @@
         buddyCode: generateNextBuddyCode(),
         usedBuddyCode: '',
         buddyPayoutStatus: 'pending',
+        buddySettledRefIds: [],
+        buddySettlementHistory: [],
         buddyMemo: '',
         linkSentAt: new Date().toISOString(),
         createdAt: new Date().toISOString()
@@ -3708,6 +3742,51 @@
       };
     }
 
+    // ── 짝꿍코드 건별 정산 도우미 ─────────────────────────────────────────
+    // 정산 완료된 추천인(신규 고객) 계약 ID 목록을 항상 문자열 배열로 정규화한다.
+    function normalizeBuddySettledIds(val) {
+      const out = [];
+      const push = (raw) => {
+        const s = String(raw == null ? '' : raw).trim();
+        if (s && out.indexOf(s) === -1) out.push(s);
+      };
+      if (Array.isArray(val)) {
+        val.forEach(push);
+      } else if (typeof val === 'string' && val.trim()) {
+        val.split(',').forEach(push);
+      }
+      return out;
+    }
+
+    function getBuddySettlementHistory(source, raw) {
+      const src = raw ? (source === 'contract' ? raw.buddySettlementHistory : raw.settlementHistory) : null;
+      if (!Array.isArray(src)) return [];
+      const out = [];
+      src.forEach(h => {
+        if (!h || typeof h !== 'object') return;
+        const ids = normalizeBuddySettledIds(h.refIds);
+        if (ids.length === 0) return;
+        const names = Array.isArray(h.refNames) ? h.refNames.map(n => String(n == null ? '' : n)) : [];
+        out.push({
+          at: String(h.at || ''),
+          refIds: ids,
+          refNames: names,
+          count: ids.length,
+          amount: Number(h.amount) || 0,
+          method: h.method === 'applied' ? 'applied' : 'refunded'
+        });
+      });
+      return out;
+    }
+
+    function formatBuddySettleDateTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return String(iso);
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
     function buildBuddyDirectory() {
       const codeMap = {};
       const entries = [];
@@ -3796,6 +3875,37 @@
         e.creditedReferrals = creditedRefs;
         e.refDiscount = creditedRefs.length * buddyPolicy.refDiscount;
         e.totalBuddyBenefit = e.useDiscount + e.refDiscount;
+
+        // ── 건별 정산 추적(Per-Referral Settlement Tracking) ──
+        const rawSettledField = e.source === 'contract' ? e.raw.buddySettledRefIds : e.raw.settledRefIds;
+        e.hasPerRefTracking = Array.isArray(rawSettledField) || (typeof rawSettledField === 'string' && rawSettledField.trim() !== '');
+        e.settledRefIds = normalizeBuddySettledIds(rawSettledField);
+        const settledIdSet = {};
+        e.settledRefIds.forEach(sid => { settledIdSet[sid] = true; });
+        e.settledRefs = creditedRefs.filter(ref => !!settledIdSet[String(ref.id)]);
+        e.unsettledRefs = creditedRefs.filter(ref => !settledIdSet[String(ref.id)]);
+        const creditedIdSet = {};
+        creditedRefs.forEach(ref => { creditedIdSet[String(ref.id)] = true; });
+        e.canceledSettledRefs = e.settledRefIds.filter(sid => !creditedIdSet[sid]);
+        e.settledAmount = e.settledRefs.length * buddyPolicy.refDiscount;
+        e.unsettledAmount = e.unsettledRefs.length * buddyPolicy.refDiscount;
+        e.settlementHistory = getBuddySettlementHistory(e.source, e.raw);
+        e.latestSettlementAt = e.settlementHistory.length ? e.settlementHistory[e.settlementHistory.length - 1].at : '';
+
+        // 상태 자동 계산: 정산완료 뒤 새 추천이 생기면 자동으로 '추가 정산대기'가 된다
+        if (creditedRefs.length === 0) {
+          e.derivedPayoutStatus = 'none';
+        } else if (!e.hasPerRefTracking && (e.payoutStatus === 'applied' || e.payoutStatus === 'refunded')) {
+          e.derivedPayoutStatus = 'legacy_settled';
+        } else if (e.settledRefs.length === 0 && e.unsettledRefs.length > 0) {
+          e.derivedPayoutStatus = 'pending';
+        } else if (e.settledRefs.length > 0 && e.unsettledRefs.length > 0) {
+          e.derivedPayoutStatus = 'additional_pending';
+        } else if (e.settledRefs.length > 0) {
+          e.derivedPayoutStatus = 'settled';
+        } else {
+          e.derivedPayoutStatus = 'pending';
+        }
       });
 
       return { entries, codeMap, referralsByCode };
@@ -5341,8 +5451,7 @@
       renderContractBuddyPanel();
     };
 
-    window.setBuddyFilter = function(mode) {
-      buddyFilterMode = mode;
+    function updateBuddyFilterButtons(pendingCount) {
       const map = {
         all: 'buddyFilterAll',
         used: 'buddyFilterUsed',
@@ -5350,15 +5459,24 @@
         manual: 'buddyFilterManual',
         pending: 'buddyFilterPending'
       };
+      const base = 'px-3 py-1.5 rounded-full font-bold transition';
       Object.entries(map).forEach(([k, id]) => {
         const btn = document.getElementById(id);
         if (!btn) return;
-        if (k === mode) {
-          btn.className = 'px-3 py-1.5 rounded-full font-bold bg-slate-900 text-white transition';
+        if (k === buddyFilterMode) {
+          btn.className = `${base} bg-slate-900 text-white`;
+        } else if (k === 'pending' && pendingCount > 0) {
+          btn.className = `${base} bg-rose-50 text-rose-700 border border-rose-300 hover:bg-rose-100`;
         } else {
-          btn.className = 'px-3 py-1.5 rounded-full font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+          btn.className = `${base} bg-slate-100 text-slate-600 hover:bg-slate-200`;
         }
       });
+      const pendingBtn = document.getElementById('buddyFilterPending');
+      if (pendingBtn) pendingBtn.textContent = `정산 필요 (${pendingCount})`;
+    }
+
+    window.setBuddyFilter = function(mode) {
+      buddyFilterMode = mode;
       renderBuddyManagementView();
     };
 
@@ -5402,6 +5520,8 @@
         weddingDate: weddingDate,
         memo: memo,
         payoutStatus: 'pending',
+        settledRefIds: [],
+        settlementHistory: [],
         createdAt: new Date().toISOString()
       };
 
@@ -5439,30 +5559,325 @@
       showToast(`미발급 계약서 ${targets.length}건에 짝꿍코드가 순차 자동 발급되었습니다.`, 'success');
     };
 
-    window.toggleBuddyPayoutStatus = async function(source, id) {
-      if (window.appMode !== 'admin') return;
-      const order = ['pending', 'applied', 'refunded'];
-      const labels = { pending: '정산대기', applied: '잔금반영', refunded: '환급완료' };
+    // ==================== 관리자 전용 짝꿍코드 건별 정산 ====================
+    let buddySettleTarget = null;
 
+    function getBuddySettleTargetEntry() {
+      if (!buddySettleTarget) return null;
+      const { entries } = buildBuddyDirectory();
+      return entries.find(en => en.source === buddySettleTarget.source && en.id === buddySettleTarget.id) || null;
+    }
+
+    function applyBuddySettlementState(source, id, ids, history, syncedStatus) {
       if (source === 'contract') {
         const c = window.contractPool[id];
         if (!c) return;
-        const idx = order.indexOf(c.buddyPayoutStatus || 'pending');
-        const next = order[(idx + 1) % order.length];
-        c.buddyPayoutStatus = next;
-        await window.saveContractToCloud(c, true);
-        renderBuddyManagementView();
-        showToast(`${escapeHtml(c.clientName || c.id)} 추천 정산 상태가 [${labels[next]}]로 변경되었습니다.`, 'success');
+        c.buddySettledRefIds = ids;
+        c.buddySettlementHistory = history;
+        c.buddyPayoutStatus = syncedStatus;
       } else {
         const m = window.manualBuddyPool[id];
         if (!m) return;
-        const idx = order.indexOf(m.payoutStatus || 'pending');
-        const next = order[(idx + 1) % order.length];
-        m.payoutStatus = next;
-        await window.saveManualBuddyToCloud(m);
-        renderBuddyManagementView();
-        showToast(`${escapeHtml(m.name || m.buddyCode)} 추천 정산 상태가 [${labels[next]}]로 변경되었습니다.`, 'success');
+        m.settledRefIds = ids;
+        m.settlementHistory = history;
+        m.payoutStatus = syncedStatus;
       }
+    }
+
+    async function persistBuddySettleTarget(source, id) {
+      if (source === 'contract') {
+        const c = window.contractPool[id];
+        if (c) await window.saveContractToCloud(c, true);
+      } else {
+        const m = window.manualBuddyPool[id];
+        if (m) await window.saveManualBuddyToCloud(m);
+      }
+    }
+
+    window.openBuddySettleModal = function(source, id) {
+      if (window.appMode !== 'admin') return;
+      if (document.body.classList.contains('client-mode')) return;
+      buddySettleTarget = { source, id };
+      renderBuddySettleModal();
+      const modal = document.getElementById('buddySettleModal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    };
+
+    window.closeBuddySettleModal = function() {
+      const modal = document.getElementById('buddySettleModal');
+      if (modal) modal.classList.add('hidden');
+      buddySettleTarget = null;
+      document.body.style.overflow = '';
+    };
+
+    function renderBuddySettleModal() {
+      if (window.appMode !== 'admin') return;
+      const body = document.getElementById('buddySettleBody');
+      const titleEl = document.getElementById('buddySettleTarget');
+      if (!body) return;
+      const e = getBuddySettleTargetEntry();
+      if (!e) {
+        if (titleEl) titleEl.textContent = '-';
+        body.innerHTML = '<div class="py-8 text-center text-xs font-bold text-slate-400">정산 대상 정보를 찾을 수 없습니다.</div>';
+        return;
+      }
+      const status = e.derivedPayoutStatus;
+      const isLegacy = status === 'legacy_settled';
+      const methodLabel = { refunded: '환급완료', applied: '잔금반영' };
+      if (titleEl) titleEl.textContent = `${e.name} · ${e.buddyCode || '코드없음'} · ${e.weddingDate || '예식일 미정'}`;
+
+      const infoHtml = `
+        <div class="rounded-xl border border-purple-200 bg-purple-50/60 p-3 space-y-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-black text-slate-900 text-[13px]">${escapeHtml(e.name)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 font-mono font-black text-[11px]">${escapeHtml(e.buddyCode || '-')}</span>
+            <span class="text-[11px] font-semibold text-slate-600">예식일 ${escapeHtml(e.weddingDate || '미정')}</span>
+            <span class="text-[11px] font-semibold text-slate-600">${escapeHtml(e.phone || '-')}</span>
+          </div>
+          <div class="text-[11px] leading-relaxed ${e.memo ? 'text-slate-700 font-bold' : 'text-slate-400'}">
+            <i class="fa-solid fa-note-sticky text-purple-500 mr-1"></i>메모 / 환급계좌: ${e.memo ? escapeHtml(e.memo) : '등록된 메모 없음'}
+          </div>
+        </div>
+      `;
+
+      // 섹션 1: 정산할 미정산 건
+      let section1 = '';
+      if (!isLegacy && e.unsettledRefs.length > 0) {
+        const rows = e.unsettledRefs.map(r => `
+          <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-amber-50/60 cursor-pointer">
+            <input type="checkbox" class="buddy-settle-chk w-4 h-4 accent-rose-600 rounded shrink-0" data-ref-id="${escapeHtml(r.id)}" checked onchange="updateBuddySettleSelectionSummary()">
+            <span class="min-w-0 flex-1">
+              <span class="block font-extrabold text-slate-900 truncate">${escapeHtml(r.name)}</span>
+              <span class="block text-[10.5px] text-slate-500">예식일 ${escapeHtml(r.weddingDate || '미정')} · ${escapeHtml(r.id)}</span>
+            </span>
+            <span class="font-black text-rose-700 whitespace-nowrap">${buddyPolicy.refDiscount.toLocaleString()}원</span>
+          </label>
+        `).join('');
+        section1 = `
+          <section class="space-y-2">
+            <h4 class="text-[12px] font-black text-slate-900 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-rose-600 text-white text-[10px] font-black flex items-center justify-center">1</span>정산할 미정산 건 (${e.unsettledRefs.length}건)</h4>
+            <div class="space-y-1.5">${rows}</div>
+            <div class="rounded-xl border border-slate-200 p-2.5 space-y-1.5">
+              <div class="text-[11px] font-bold text-slate-700">정산 방식</div>
+              <label class="flex items-center gap-2 cursor-pointer text-[11.5px] font-semibold text-slate-700">
+                <input type="radio" name="buddySettleMethod" value="refunded" class="w-4 h-4 accent-emerald-600" checked> 환급(페이백) 완료
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer text-[11.5px] font-semibold text-slate-700">
+                <input type="radio" name="buddySettleMethod" value="applied" class="w-4 h-4 accent-blue-600"> 잔금 차감 반영
+              </label>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+              <span id="buddySettleSelectedSummary" class="text-[11px] font-extrabold text-slate-700 flex-1">선택 ${e.unsettledRefs.length}건 · ${e.unsettledAmount.toLocaleString()}원</span>
+              <button type="button" id="btnBuddySettleConfirm" onclick="confirmBuddySettlement()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition">선택 ${e.unsettledRefs.length}건 (${e.unsettledAmount.toLocaleString()}원) 정산 완료</button>
+            </div>
+          </section>
+        `;
+      } else if (!isLegacy && e.unsettledRefs.length === 0) {
+        section1 = `<section class="rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-[11.5px] font-bold text-emerald-800">미정산 건이 없습니다. 새 고객이 이 코드를 다시 사용하면 자동으로 '추가 정산대기'로 표시됩니다.</section>`;
+      }
+
+      // 섹션 2: 기정산 완료 내역 (건별 정산 취소 가능)
+      let section2 = '';
+      if (!isLegacy && (e.settledRefs.length > 0 || e.canceledSettledRefs.length > 0)) {
+        const refById = {};
+        e.creditedReferrals.forEach(r => { refById[String(r.id)] = r; });
+        const recordForRef = (refId) => {
+          for (let i = e.settlementHistory.length - 1; i >= 0; i--) {
+            if (e.settlementHistory[i].refIds.indexOf(refId) !== -1) return e.settlementHistory[i];
+          }
+          return null;
+        };
+        const settledRows = e.settledRefs.map(r => {
+          const rec = recordForRef(String(r.id));
+          return `
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/50">
+              <span class="min-w-0 flex-1">
+                <span class="block font-extrabold text-slate-900 truncate">✓ ${escapeHtml(r.name)}</span>
+                <span class="block text-[10.5px] text-slate-500">예식일 ${escapeHtml(r.weddingDate || '미정')} · ${rec ? escapeHtml(formatBuddySettleDateTime(rec.at)) : '정산일시 미상'} · ${rec ? (methodLabel[rec.method] || '환급완료') : '정산완료'}</span>
+              </span>
+              <span class="font-black text-emerald-700 whitespace-nowrap">${buddyPolicy.refDiscount.toLocaleString()}원</span>
+              <button type="button" data-ref-id="${escapeHtml(r.id)}" onclick="cancelBuddySettlementRef(this.dataset.refId)" class="shrink-0 px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-rose-50 hover:text-rose-700 text-slate-600 text-[10.5px] font-extrabold transition">정산 취소</button>
+            </div>
+          `;
+        }).join('');
+        const canceledRows = e.canceledSettledRefs.map(refId => {
+          const ref = refById[refId];
+          const nm = ref ? ref.name : refId;
+          return `
+            <div class="flex items-center gap-2 px-3 py-2 rounded-xl border border-amber-300 bg-amber-50">
+              <span class="min-w-0 flex-1">
+                <span class="block font-extrabold text-amber-900 truncate">⚠️ ${escapeHtml(nm)}</span>
+                <span class="block text-[10.5px] text-amber-700">기정산 후 취소·삭제·서명해제됨 (${escapeHtml(refId)})</span>
+              </span>
+              <button type="button" data-ref-id="${escapeHtml(refId)}" onclick="cancelBuddySettlementRef(this.dataset.refId)" class="shrink-0 px-2 py-1 rounded-lg border border-amber-300 bg-white hover:bg-amber-100 text-amber-800 text-[10.5px] font-extrabold transition">기록 제거</button>
+            </div>
+          `;
+        }).join('');
+        section2 = `
+          <section class="space-y-2">
+            <h4 class="text-[12px] font-black text-slate-900 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-black flex items-center justify-center">2</span>기정산 완료 내역 (${e.settledRefs.length}건)</h4>
+            <div class="space-y-1.5">${settledRows}${canceledRows}</div>
+            <p class="text-[10.5px] text-slate-400">'정산 취소'를 누르면 그 건만 미정산으로 되돌립니다.</p>
+          </section>
+        `;
+      }
+
+      // 섹션 3: 기존(레거시) 정산완료 → 건별 정산 승계
+      let section3 = '';
+      if (isLegacy) {
+        const legacyMethod = e.payoutStatus === 'applied' ? 'applied' : 'refunded';
+        const rows = e.creditedReferrals.map(r => `
+          <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-sky-50/60 cursor-pointer">
+            <input type="checkbox" class="buddy-legacy-chk w-4 h-4 accent-sky-600 rounded shrink-0" data-ref-id="${escapeHtml(r.id)}" checked onchange="updateBuddyLegacyAdoptButton()">
+            <span class="min-w-0 flex-1">
+              <span class="block font-extrabold text-slate-900 truncate">${escapeHtml(r.name)}</span>
+              <span class="block text-[10.5px] text-slate-500">예식일 ${escapeHtml(r.weddingDate || '미정')} · ${escapeHtml(r.id)}</span>
+            </span>
+            <span class="font-black text-sky-700 whitespace-nowrap">${buddyPolicy.refDiscount.toLocaleString()}원</span>
+          </label>
+        `).join('');
+        section3 = `
+          <section class="space-y-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+            <h4 class="text-[12px] font-black text-sky-900 flex items-center gap-1.5"><span class="w-5 h-5 rounded-full bg-sky-600 text-white text-[10px] font-black flex items-center justify-center">3</span>이전 방식으로 정산완료 처리된 내역입니다</h4>
+            <p class="text-[11px] leading-relaxed text-sky-900">이전에는 건별 기록이 없어 어느 추천 건을 정산했는지 구분할 수 없습니다. 이미 정산한 건을 체크해 승계하면, 이제부터 새로 이 코드를 쓰는 고객은 자동으로 '추가 정산대기'로 잡힙니다.</p>
+            <div class="space-y-1.5">${rows}</div>
+            <button type="button" id="btnBuddyLegacyAdopt" data-legacy-method="${legacyMethod}" onclick="adoptLegacyBuddySettlement()" class="w-full px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-xs transition">현재 추천 ${e.creditedReferrals.length}건을 정산완료로 승계</button>
+            <p class="text-[10.5px] text-sky-700">체크를 해제한 건은 미정산으로 남아 따로 정산할 수 있습니다.</p>
+          </section>
+        `;
+      }
+
+      body.innerHTML = infoHtml + section1 + section2 + section3;
+      updateBuddySettleSelectionSummary();
+    }
+
+    window.updateBuddySettleSelectionSummary = function() {
+      const checks = Array.from(document.querySelectorAll('#buddySettleModal .buddy-settle-chk'));
+      if (checks.length === 0) return;
+      const selected = checks.filter(c => c.checked).length;
+      const amount = selected * buddyPolicy.refDiscount;
+      const sumEl = document.getElementById('buddySettleSelectedSummary');
+      if (sumEl) sumEl.textContent = `선택 ${selected}건 · ${amount.toLocaleString()}원`;
+      const btn = document.getElementById('btnBuddySettleConfirm');
+      if (btn) {
+        btn.textContent = `선택 ${selected}건 (${amount.toLocaleString()}원) 정산 완료`;
+        btn.disabled = selected === 0;
+        btn.className = selected === 0
+          ? 'px-3.5 py-2.5 rounded-xl bg-slate-300 text-white text-xs font-black cursor-not-allowed'
+          : 'px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs transition';
+      }
+    };
+
+    window.updateBuddyLegacyAdoptButton = function() {
+      const checks = Array.from(document.querySelectorAll('#buddySettleModal .buddy-legacy-chk'));
+      if (checks.length === 0) return;
+      const selected = checks.filter(c => c.checked).length;
+      const btn = document.getElementById('btnBuddyLegacyAdopt');
+      if (btn) {
+        btn.textContent = selected > 0
+          ? `현재 추천 ${selected}건을 정산완료로 승계`
+          : '건별 정산 방식으로 전환 (정산완료 0건)';
+      }
+    };
+
+    window.confirmBuddySettlement = async function() {
+      if (window.appMode !== 'admin' || !buddySettleTarget) return;
+      const { source, id } = buddySettleTarget;
+      const e = getBuddySettleTargetEntry();
+      if (!e) return;
+      const checked = Array.from(document.querySelectorAll('#buddySettleModal .buddy-settle-chk:checked')).map(el => el.dataset.refId).filter(Boolean);
+      if (checked.length === 0) {
+        showToast('정산할 추천 건을 하나 이상 선택해 주세요.', 'warning');
+        return;
+      }
+      const methodInput = document.querySelector('#buddySettleModal input[name="buddySettleMethod"]:checked');
+      const method = methodInput && methodInput.value === 'applied' ? 'applied' : 'refunded';
+      const unsettledById = {};
+      e.unsettledRefs.forEach(r => { unsettledById[String(r.id)] = r; });
+      const selectedRefs = checked.map(rid => unsettledById[rid]).filter(Boolean);
+      if (selectedRefs.length === 0) return;
+      const selectedIds = selectedRefs.map(r => String(r.id));
+      const newIds = e.settledRefIds.slice();
+      selectedIds.forEach(rid => { if (newIds.indexOf(rid) === -1) newIds.push(rid); });
+      const amount = selectedRefs.length * buddyPolicy.refDiscount;
+      const history = getBuddySettlementHistory(source, e.raw);
+      history.push({
+        at: new Date().toISOString(),
+        refIds: selectedIds,
+        refNames: selectedRefs.map(r => r.name),
+        count: selectedRefs.length,
+        amount: amount,
+        method: method
+      });
+      const remaining = e.creditedReferrals.filter(r => newIds.indexOf(String(r.id)) === -1);
+      const syncedStatus = remaining.length > 0 ? 'pending' : method;
+      applyBuddySettlementState(source, id, newIds, history, syncedStatus);
+      await persistBuddySettleTarget(source, id);
+      renderBuddyManagementView();
+      renderBuddySettleModal();
+      if (typeof renderContractBuddyPanel === 'function') renderContractBuddyPanel();
+      showToast(`${escapeHtml(e.name)} 님 추천 ${selectedRefs.length}건 (${amount.toLocaleString()}원)이 ${method === 'applied' ? '잔금 차감 반영' : '환급(페이백) 완료'}로 정산되었습니다.`, 'success');
+    };
+
+    window.cancelBuddySettlementRef = async function(refId) {
+      if (window.appMode !== 'admin' || !buddySettleTarget) return;
+      const cleanId = String(refId || '').trim();
+      if (!cleanId) return;
+      const { source, id } = buddySettleTarget;
+      const e = getBuddySettleTargetEntry();
+      if (!e) return;
+      if (e.settledRefIds.indexOf(cleanId) === -1) return;
+      const newIds = e.settledRefIds.filter(x => x !== cleanId);
+      const history = getBuddySettlementHistory(source, e.raw).map(h => {
+        if (h.refIds.indexOf(cleanId) === -1) return h;
+        const keepIdx = h.refIds.map((rid, i) => (rid === cleanId ? -1 : i)).filter(i => i !== -1);
+        const ids = keepIdx.map(i => h.refIds[i]);
+        const names = keepIdx.map(i => (h.refNames[i] !== undefined ? h.refNames[i] : ''));
+        return Object.assign({}, h, { refIds: ids, refNames: names, count: ids.length, amount: ids.length * buddyPolicy.refDiscount });
+      }).filter(h => h.refIds.length > 0);
+      const remaining = e.creditedReferrals.filter(r => newIds.indexOf(String(r.id)) === -1);
+      let syncedStatus = 'pending';
+      if (remaining.length === 0 && history.length > 0) syncedStatus = history[history.length - 1].method;
+      applyBuddySettlementState(source, id, newIds, history, syncedStatus);
+      await persistBuddySettleTarget(source, id);
+      renderBuddyManagementView();
+      renderBuddySettleModal();
+      if (typeof renderContractBuddyPanel === 'function') renderContractBuddyPanel();
+      showToast('해당 추천 건의 정산이 취소되어 미정산으로 되돌렸습니다.', 'info');
+    };
+
+    window.adoptLegacyBuddySettlement = async function() {
+      if (window.appMode !== 'admin' || !buddySettleTarget) return;
+      const { source, id } = buddySettleTarget;
+      const e = getBuddySettleTargetEntry();
+      if (!e || e.derivedPayoutStatus !== 'legacy_settled') return;
+      const checked = Array.from(document.querySelectorAll('#buddySettleModal .buddy-legacy-chk:checked')).map(el => el.dataset.refId).filter(Boolean);
+      const creditedById = {};
+      e.creditedReferrals.forEach(r => { creditedById[String(r.id)] = r; });
+      const selectedRefs = checked.map(rid => creditedById[rid]).filter(Boolean);
+      const ids = selectedRefs.map(r => String(r.id));
+      const legacyMethod = e.payoutStatus === 'applied' ? 'applied' : 'refunded';
+      const history = getBuddySettlementHistory(source, e.raw);
+      if (selectedRefs.length > 0) {
+        history.push({
+          at: new Date().toISOString(),
+          refIds: ids,
+          refNames: selectedRefs.map(r => r.name),
+          count: selectedRefs.length,
+          amount: selectedRefs.length * buddyPolicy.refDiscount,
+          method: legacyMethod
+        });
+      }
+      const remaining = e.creditedReferrals.filter(r => ids.indexOf(String(r.id)) === -1);
+      const syncedStatus = (selectedRefs.length === 0 || remaining.length > 0) ? 'pending' : legacyMethod;
+      applyBuddySettlementState(source, id, ids, history, syncedStatus);
+      await persistBuddySettleTarget(source, id);
+      renderBuddyManagementView();
+      renderBuddySettleModal();
+      if (typeof renderContractBuddyPanel === 'function') renderContractBuddyPanel();
+      showToast(`기존 정산완료 내역을 건별 정산 방식으로 전환했습니다. (승계 ${selectedRefs.length}건)`, 'success');
     };
 
     window.openBuddyEditModal = function(source, id) {
@@ -5592,6 +6007,8 @@
       let totalRefCredited = 0;
       let totalUseDiscount = 0;
       let totalRefDiscount = 0;
+      let totalUnsettledCount = 0;
+      let totalUnsettledAmount = 0;
       let topRefEntry = null;
 
       entries.forEach(e => {
@@ -5611,6 +6028,10 @@
             topRefEntry = e;
           }
         }
+        if (e.derivedPayoutStatus === 'pending' || e.derivedPayoutStatus === 'additional_pending') {
+          totalUnsettledCount += e.unsettledRefs.length;
+          totalUnsettledAmount += e.unsettledAmount;
+        }
       });
 
       const setT = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -5622,6 +6043,14 @@
       setT('buddyStatTopReferrer', topRefEntry ? `최다 추천: ${topRefEntry.name} (${topRefEntry.creditedReferrals.length}회)` : '최다 추천: 아직 없음');
       setT('buddyStatTotalDiscount', `${(totalUseDiscount + totalRefDiscount).toLocaleString()}원`);
       setT('buddyStatDiscountBreakdown', `사용 ${totalUseDiscount.toLocaleString()}원 · 추천 ${totalRefDiscount.toLocaleString()}원`);
+      const unsettledEl = document.getElementById('buddyStatUnsettled');
+      if (unsettledEl) {
+        unsettledEl.textContent = `미정산 페이백 ${totalUnsettledCount}건 · ${totalUnsettledAmount.toLocaleString()}원`;
+        unsettledEl.className = totalUnsettledCount > 0
+          ? 'text-[10.5px] font-extrabold text-rose-600 mt-1 block truncate'
+          : 'text-[10.5px] font-medium text-slate-500 mt-1 block truncate';
+      }
+      updateBuddyFilterButtons(totalUnsettledCount);
 
       const q = (document.getElementById('buddySearchInput')?.value || '').trim().toLowerCase();
 
@@ -5630,7 +6059,7 @@
           if (buddyFilterMode === 'used' && !e.usedBuddyCode) return false;
           if (buddyFilterMode === 'referred' && e.allReferrals.length === 0) return false;
           if (buddyFilterMode === 'manual' && e.source !== 'manual') return false;
-          if (buddyFilterMode === 'pending' && !(e.refDiscount > 0 && e.payoutStatus === 'pending')) return false;
+          if (buddyFilterMode === 'pending' && !(e.derivedPayoutStatus === 'pending' || e.derivedPayoutStatus === 'additional_pending')) return false;
 
           if (!q) return true;
           return (e.name && e.name.toLowerCase().includes(q)) ||
@@ -5651,12 +6080,6 @@
         tbody.innerHTML = `<tr><td colspan="7" class="p-8 text-center text-slate-400">조건에 해당하는 짝꿍코드 내역이 없습니다.</td></tr>`;
         return;
       }
-
-      const payoutMap = {
-        pending: { label: '정산대기', cls: 'bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200' },
-        applied: { label: '✓ 잔금반영', cls: 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700' },
-        refunded: { label: '✓ 환급완료', cls: 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700' }
-      };
 
       tbody.innerHTML = filtered.map(e => {
         const expBadge = e.expiryInfo.expired
@@ -5680,23 +6103,61 @@
           }
         }
 
+        const isLegacySettled = e.derivedPayoutStatus === 'legacy_settled';
+        const canceledBadge = e.canceledSettledRefs.length > 0
+          ? `<div class="mt-1"><span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300" title="기정산 후 취소·삭제·서명해제된 추천 건: ${escapeHtml(e.canceledSettledRefs.join(', '))}">⚠️ 기정산 취소/변경 ${e.canceledSettledRefs.length}건 확인</span></div>`
+          : '';
         let refsHtml = '<span class="text-slate-300">추천 실적 없음</span>';
         if (e.allReferrals.length > 0) {
-          const chips = e.allReferrals.map(r => `
-            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${r.clientSigned ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}">
-              ${escapeHtml(r.name)} (${r.clientSigned ? '체결' : '대기'})
-            </span>
-          `).join(' ');
+          const creditedIdMap = {};
+          e.creditedReferrals.forEach(r => { creditedIdMap[String(r.id)] = true; });
+          const settledIdMap = {};
+          e.settledRefIds.forEach(sid => { settledIdMap[sid] = true; });
+          const chips = e.allReferrals.map(r => {
+            const rid = String(r.id);
+            const credited = !!creditedIdMap[rid];
+            if (credited && (isLegacySettled || settledIdMap[rid])) {
+              return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ ${escapeHtml(r.name)} (정산완료)</span>`;
+            }
+            if (credited) {
+              return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-rose-50 text-rose-700 border border-rose-300">● ${escapeHtml(r.name)} (미정산)</span>`;
+            }
+            if (r.clientSigned) {
+              return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200">${escapeHtml(r.name)} (기간외)</span>`;
+            }
+            return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">${escapeHtml(r.name)} (대기)</span>`;
+          }).join(' ');
+          const summaryLine = isLegacySettled
+            ? `기존 정산완료 · 전체 ${e.allReferrals.length}건`
+            : `미정산 ${e.unsettledRefs.length}건 · 기정산 ${e.settledRefs.length}건 / 전체 ${e.allReferrals.length}건`;
+          const summaryCls = (!isLegacySettled && e.unsettledRefs.length > 0) ? 'text-rose-700' : 'text-emerald-700';
           refsHtml = `
-            <div class="text-[11px] font-extrabold text-emerald-700 mb-1">인정 ${e.creditedReferrals.length}건 / 전체 ${e.allReferrals.length}건</div>
+            <div class="text-[11px] font-extrabold ${summaryCls} mb-1">${summaryLine}</div>
             <div class="flex flex-wrap gap-1">${chips}</div>
+            ${canceledBadge}
           `;
+        } else if (canceledBadge) {
+          refsHtml = `<span class="text-slate-300">추천 실적 없음</span>${canceledBadge}`;
         }
 
-        const pMeta = payoutMap[e.payoutStatus] || payoutMap.pending;
-        const payoutHtml = e.refDiscount > 0
-          ? `<button type="button" onclick="toggleBuddyPayoutStatus('${e.source}', '${escapeJsAttr(e.id)}')" class="px-2 py-1 rounded-md border text-[10.5px] font-extrabold transition cursor-pointer ${pMeta.cls}">${pMeta.label}</button>`
-          : '<span class="text-[10.5px] text-slate-400">해당없음</span>';
+        const settleBtnBase = 'inline-flex items-center justify-center gap-1 px-2 py-1 rounded-md border text-[10.5px] font-extrabold transition cursor-pointer';
+        let payoutHtml = '<span class="text-[10.5px] text-slate-400">해당없음</span>';
+        if (e.derivedPayoutStatus === 'pending') {
+          payoutHtml = `<button type="button" onclick="openBuddySettleModal('${e.source}', '${escapeJsAttr(e.id)}')" class="${settleBtnBase} bg-orange-500 hover:bg-orange-600 text-white border-orange-500">${e.unsettledRefs.length}건 정산하기 (${e.unsettledAmount.toLocaleString()}원)</button>`;
+        } else if (e.derivedPayoutStatus === 'additional_pending') {
+          payoutHtml = `
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-rose-100 text-rose-700 border border-rose-300">추가 정산대기</span>
+            <button type="button" onclick="openBuddySettleModal('${e.source}', '${escapeJsAttr(e.id)}')" class="${settleBtnBase} bg-rose-600 hover:bg-rose-700 text-white border-rose-600">추가 ${e.unsettledRefs.length}건 정산 (${e.unsettledAmount.toLocaleString()}원)</button>
+            <span class="text-[10px] font-bold text-emerald-700">기정산 ${e.settledRefs.length}건 완료</span>
+          `;
+        } else if (e.derivedPayoutStatus === 'settled') {
+          payoutHtml = `<button type="button" onclick="openBuddySettleModal('${e.source}', '${escapeJsAttr(e.id)}')" class="${settleBtnBase} bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600">✓ 정산완료 (${e.settledRefs.length}건)</button>`;
+        } else if (e.derivedPayoutStatus === 'legacy_settled') {
+          payoutHtml = `
+            <button type="button" onclick="openBuddySettleModal('${e.source}', '${escapeJsAttr(e.id)}')" class="${settleBtnBase} bg-sky-600 hover:bg-sky-700 text-white border-sky-600">기존 정산완료</button>
+            <span class="text-[10px] font-semibold text-slate-500">눌러서 건별 정산으로 전환</span>
+          `;
+        }
 
         return `
           <tr class="hover:bg-slate-50 transition">
@@ -5753,30 +6214,51 @@
         '부여된 짝꿍코드', '사용한 짝꿍코드', '매칭 추천인',
         '추천 인정건수', '추천 전체건수', '추천받은 고객목록',
         '코드사용 할인(원)', '추천 추가할인(원)', '총 짝꿍할인(원)',
-        '추천 정산상태', '메모'
+        '추천 정산상태', '기정산 건수', '기정산 금액(원)', '미정산 건수', '미정산 금액(원)', '미정산 고객목록', '최근 정산일시', '메모'
       ];
-      const payoutLabel = { pending: '정산대기', applied: '잔금반영', refunded: '환급완료' };
+      const derivedStatusLabel = {
+        pending: '정산대기',
+        additional_pending: '추가 정산대기',
+        settled: '정산완료',
+        legacy_settled: '기존 정산완료',
+        none: '해당없음'
+      };
       const escCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
 
-      const rows = entries.map(e => [
-        e.source === 'manual' ? '기존수기' : (e.clientSigned ? '계약(체결완료)' : '계약(서명대기)'),
-        e.id,
-        e.name,
-        e.phone,
-        e.weddingDate || '',
-        e.expiryInfo.label,
-        e.buddyCode || '',
-        e.usedBuddyCode || '',
-        e.matchedReferrer ? e.matchedReferrer.name : '',
-        e.creditedReferrals.length,
-        e.allReferrals.length,
-        e.allReferrals.map(r => `${r.name}(${r.clientSigned ? '체결' : '대기'})`).join(', '),
-        e.useDiscount,
-        e.refDiscount,
-        e.totalBuddyBenefit,
-        e.refDiscount > 0 ? (payoutLabel[e.payoutStatus] || '정산대기') : '해당없음',
-        e.memo || ''
-      ].map(escCsv).join(','));
+      const rows = entries.map(e => {
+        const isLegacy = e.derivedPayoutStatus === 'legacy_settled';
+        const settledCount = isLegacy ? e.creditedReferrals.length : e.settledRefs.length;
+        const settledAmt = settledCount * buddyPolicy.refDiscount;
+        const unsettledCount = isLegacy ? 0 : e.unsettledRefs.length;
+        const unsettledAmt = unsettledCount * buddyPolicy.refDiscount;
+        const unsettledNames = isLegacy ? '' : e.unsettledRefs.map(r => r.name).join(', ');
+        const lastAt = e.settlementHistory.length ? e.settlementHistory[e.settlementHistory.length - 1].at : '';
+        return [
+          e.source === 'manual' ? '기존수기' : (e.clientSigned ? '계약(체결완료)' : '계약(서명대기)'),
+          e.id,
+          e.name,
+          e.phone,
+          e.weddingDate || '',
+          e.expiryInfo.label,
+          e.buddyCode || '',
+          e.usedBuddyCode || '',
+          e.matchedReferrer ? e.matchedReferrer.name : '',
+          e.creditedReferrals.length,
+          e.allReferrals.length,
+          e.allReferrals.map(r => `${r.name}(${r.clientSigned ? '체결' : '대기'})`).join(', '),
+          e.useDiscount,
+          e.refDiscount,
+          e.totalBuddyBenefit,
+          derivedStatusLabel[e.derivedPayoutStatus] || '해당없음',
+          settledCount,
+          settledAmt,
+          unsettledCount,
+          unsettledAmt,
+          unsettledNames,
+          lastAt ? formatBuddySettleDateTime(lastAt) : '',
+          e.memo || ''
+        ].map(escCsv).join(',');
+      });
 
       const csvContent = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\r\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -7642,6 +8124,15 @@
         setTimeout(() => toast.remove(), 200);
       }, 3500);
     }
+
+    // Escape 키로 관리자 전용 짝꿍 정산 모달 닫기
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      const settleModal = document.getElementById('buddySettleModal');
+      if (settleModal && !settleModal.classList.contains('hidden')) {
+        window.closeBuddySettleModal();
+      }
+    });
   </script>
   <script>
     /* ── 체크·선택 항목 재클릭 해제(토글) ──────────────────────────────────
