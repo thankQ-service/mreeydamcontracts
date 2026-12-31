@@ -3341,6 +3341,45 @@
       }
     };
 
+    // 부분 필드만 안전하게 저장 (merge:true) — 계약금/잔금 토글·파트너 지정처럼 한두 칸만 바꿀 때 사용.
+    // 화면(메모리)에 남아 있던 예전 데이터로 문서 전체를 덮어쓰지 않으므로, 다른 기기에서 고객이
+    // 방금 입력한 서명·이름 등 다른 필드는 서버에 그대로 남는다.
+    window.patchContractInCloud = async function(id, fields, forceAdminKey = false) {
+      if (!id || !fields) return false;
+      const cleanFields = sanitizeForFirestore(fields);
+      const patch = Object.assign({}, cleanFields);
+      patch.lastUpdated = new Date().toISOString();
+      patch._deleted = false;
+      if (window.appMode === 'admin' || forceAdminKey) {
+        patch._adminKey = FIRESTORE_WRITE_KEY;
+      }
+
+      // 화면·로컬 캐시에는 바뀐 필드만 반영 (나머지 필드는 그대로 유지)
+      const localCopy = Object.assign({}, window.contractPool[id] || {}, cleanFields, { lastUpdated: patch.lastUpdated });
+      delete localCopy._adminKey;
+      window.contractPool[id] = localCopy;
+      try {
+        localStorage.setItem('MD_CONTRACT_' + id, JSON.stringify(localCopy));
+      } catch (e) {}
+
+      if (!db) return true;
+
+      try {
+        await authReadyPromise;
+        await setDoc(getStandardDocRef(id), patch, { merge: true });
+        setDoc(getLegacyDocRef(id), patch, { merge: true }).catch(() => {});
+
+        const badge = document.getElementById('syncStatusBadge');
+        if (badge) {
+          badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="hidden sm:inline">클라우드 실시간 저장 완료</span><span class="sm:hidden">저장됨</span>';
+        }
+        return true;
+      } catch (e) {
+        console.warn("Cloud Patch Notice:", e);
+        return false;
+      }
+    };
+
     // 모바일 접속 시 병렬 초고속 조회 + 삭제된 계약서(_deleted) 명확히 판별하여 반환
     window.fetchContractFromCloud = async function(id) {
       if (!id) return null;
@@ -4617,23 +4656,39 @@
     };
 
     // 관리자 전용 계약금/잔금 완납 원클릭 상태 변경 및 클라우드 즉시 동기화
+    // 바뀌는 필드 하나만 merge:true로 저장한다 — 화면의 다른 필드가 예전 값이어도
+    // 서버에 저장된 고객 서명·이름 등은 절대 지워지지 않는다.
     window.togglePaymentStatus = async function(id, field) {
       if (window.appMode !== 'admin') return;
+      if (field !== 'depositPaid' && field !== 'balancePaid') return;
       const c = window.contractPool[id];
       if (!c) return;
 
       const prevState = (c[field] === true || c[field] === "true");
       const nextState = !prevState;
-      c[field] = nextState;
+
+      const ok = await window.patchContractInCloud(id, { [field]: nextState }, true);
+      const label = field === 'depositPaid' ? '계약금' : '잔금';
+      if (ok === false) {
+        // 저장 실패 시 화면도 원래 상태로 되돌린다.
+        const cc = window.contractPool[id];
+        if (cc) cc[field] = prevState;
+        if (window.currentContract && window.currentContract.id === id) {
+          window.currentContract[field] = prevState;
+        }
+        renderDashboardTable();
+        showToast(
+          `${c.clientName || c.id} 건의 [${label} ${nextState ? '완납' : '미납'}] 처리 저장에 실패했습니다. 네트워크 확인 후 다시 시도해 주세요.`,
+          'warning'
+        );
+        return;
+      }
 
       if (window.currentContract && window.currentContract.id === id) {
         window.currentContract[field] = nextState;
       }
 
       renderDashboardTable();
-      await window.saveContractToCloud(c, true);
-
-      const label = field === 'depositPaid' ? '계약금' : '잔금';
       showToast(
         `${c.clientName || c.id} 건의 [${label} ${nextState ? '완납' : '미납'}] 처리가 클라우드에 저장되었습니다.`,
         nextState ? 'success' : 'info'
@@ -5132,13 +5187,13 @@
         showToast('변경된 내용이 없습니다.', 'info');
         return;
       }
+      const ok = await window.patchContractInCloud(id, { partner: val }, true);
       c.partner = val;
       if (window.currentContract && window.currentContract.id === id) {
         window.currentContract.partner = val;
       }
       window.closePartnerAssignModal();
       renderDashboardTable();
-      const ok = await window.saveContractToCloud(c, true);
       const nm = escapeHtml(c.clientName || c.id);
       if (ok === false) {
         showToast(`${nm} 건 동행 파트너가 화면에는 반영됐지만 클라우드 저장에 실패했습니다. 네트워크 확인 후 다시 시도해 주세요.`, 'warning');
@@ -5838,7 +5893,16 @@
       calculateTotalFees();
       closeDepositEditModal();
 
-      await window.saveContractToCloud(window.currentContract, true);
+      const cc = window.currentContract;
+      await window.patchContractInCloud(cc.id, {
+        feeBasic: cc.feeBasic,
+        feeTravel: cc.feeTravel,
+        feeExtra: cc.feeExtra,
+        feeDiscount: cc.feeDiscount,
+        feeTotal: cc.feeTotal,
+        depositAmount: cc.depositAmount,
+        balanceAmount: cc.balanceAmount
+      }, true);
       renderDashboardTable();
       showToast(`계약금이 ${newDeposit.toLocaleString()}원으로 수정 저장되었습니다. (잔금 자동 재계산 완료)`, 'success');
     };
@@ -6486,8 +6550,8 @@
       }
 
       for (const c of targets) {
-        c.buddyCode = generateNextBuddyCode();
-        await window.saveContractToCloud(c, true);
+        const newCode = generateNextBuddyCode();
+        await window.patchContractInCloud(c.id, { buddyCode: newCode }, true);
       }
 
       renderDashboardTable();
@@ -6524,7 +6588,13 @@
     async function persistBuddySettleTarget(source, id) {
       if (source === 'contract') {
         const c = window.contractPool[id];
-        if (c) await window.saveContractToCloud(c, true);
+        if (c) {
+          await window.patchContractInCloud(id, {
+            buddySettledRefIds: Array.isArray(c.buddySettledRefIds) ? c.buddySettledRefIds : [],
+            buddySettlementHistory: Array.isArray(c.buddySettlementHistory) ? c.buddySettlementHistory : [],
+            buddyPayoutStatus: c.buddyPayoutStatus || ''
+          }, true);
+        }
       } else {
         const m = window.manualBuddyPool[id];
         if (m) await window.saveManualBuddyToCloud(m);
@@ -6879,6 +6949,7 @@
       if (source === 'contract') {
         const c = window.contractPool[id];
         if (c) {
+          await window.patchContractInCloud(id, { buddyCode: newCode, buddyMemo: newMemo }, true);
           c.buddyCode = newCode;
           c.buddyMemo = newMemo;
           if (window.currentContract && window.currentContract.id === id) {
@@ -6887,7 +6958,6 @@
             const bEl = document.getElementById('buddyCodeInput');
             if (bEl) bEl.value = newCode;
           }
-          await window.saveContractToCloud(c, true);
         }
       } else {
         const m = window.manualBuddyPool[id];
@@ -8086,10 +8156,11 @@
       if (!c) return;
 
       // 서명링크 발급/복사 시점 기준으로 24시간 타이머 새로 리셋 (만료된 고객도 즉시 24시간 연장됨)
-      c.linkSentAt = new Date().toISOString();
+      const linkSentAt = new Date().toISOString();
+      c.linkSentAt = linkSentAt;
 
       showToast('계약 내용 저장 및 24시간 유효기간을 갱신 중입니다...', 'info');
-      await window.saveContractToCloud(c, true);
+      await window.patchContractInCloud(id, { linkSentAt }, true);
       renderDashboardTable();
 
       // 지저분한 data 파라미터 없이 깔끔하고 짧은 링크 생성!
